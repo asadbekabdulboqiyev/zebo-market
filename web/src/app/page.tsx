@@ -321,7 +321,7 @@ export default function HomePage() {
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-xl font-semibold tracking-tight">Mavjud telefonlar</h2>
-            <p className="mt-1 text-sm text-slate-500">{loading ? "Yuklanmoqda..." : `${total} ta e'lon topildi`}{filters.brand ? ` • ${filters.brand}` : ""}</p>
+            <p className="mt-1 text-sm text-slate-500">{loading ? "Yuklanmoqda..." : `${showSavedOnly ? "Saqlanganlar" : `${total} ta e'lon topildi`}`}{filters.brand ? ` • ${filters.brand}` : ""}{filters.mall ? ` • ${malls.find(m=>m.slug===filters.mall)?.name || "Bozor"}` : ""}</p>
           </div>
           <div className="flex gap-2 overflow-x-auto no-scrollbar">
             {([
@@ -336,6 +336,18 @@ export default function HomePage() {
             ))}
           </div>
         </div>
+        {activeFilterCount > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-xs text-slate-500">Faol filtrlar:</span>
+            {filters.brand && <button onClick={()=>set("brand","")} className="rounded-full bg-white px-3 py-1 text-xs ring-1 ring-black/10">Brend: {filters.brand} ×</button>}
+            {filters.mall && <button onClick={()=>set("mall","")} className="rounded-full bg-white px-3 py-1 text-xs ring-1 ring-black/10">Bozor ×</button>}
+            {filters.condition && <button onClick={()=>set("condition","")} className="rounded-full bg-white px-3 py-1 text-xs ring-1 ring-black/10">{filters.condition==="NEW"?"Yangi":"B/U"} ×</button>}
+            {filters.storage && <button onClick={()=>set("storage","")} className="rounded-full bg-white px-3 py-1 text-xs ring-1 ring-black/10">{filters.storage}GB ×</button>}
+            {(filters.min_price||filters.max_price) && <button onClick={()=>{set("min_price",""); set("max_price","");}} className="rounded-full bg-white px-3 py-1 text-xs ring-1 ring-black/10">Narx ×</button>}
+            {filters.min_battery && <button onClick={()=>set("min_battery","")} className="rounded-full bg-white px-3 py-1 text-xs ring-1 ring-black/10">Batareya {filters.min_battery}%+ ×</button>}
+            <button onClick={resetFilters} className="text-xs font-medium text-slate-700 underline underline-offset-4">Tozalash</button>
+          </div>
+        )}
 
         {/* Error */}
         {error && (
@@ -352,12 +364,12 @@ export default function HomePage() {
           <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {[1,2,3,4,5,6].map((i) => <div key={i} className="h-[260px] sm:h-[340px] animate-pulse rounded-3xl bg-white ring-1 ring-black/5" />)}
           </div>
-        ) : items.length === 0 ? (
+        ) : ((showSavedOnly ? items.filter((x:any)=>{ try { return (JSON.parse(localStorage.getItem("zebo_saved")||"[]") as number[]).includes(x.id);} catch { return false; } }) : items).length === 0) ? (
           <div className="mt-5 rounded-3xl bg-white p-10 text-center shadow-sm ring-1 ring-black/5">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500"><IconPhone className="w-7 h-7"/></div>
-            <h3 className="mt-4 text-lg font-semibold">Mos e'lon topilmadi</h3>
-            <p className="mt-2 text-sm text-slate-500">Filtrlarni kamaytiring yoki boshqa model yozing.</p>
-            <button onClick={resetFilters} className="mt-5 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white">Filtrlarni tozalash</button>
+            <h3 className="mt-4 text-lg font-semibold">{showSavedOnly ? "Saqlangan e'lonlar yo'q" : "Mos e'lon topilmadi"}</h3>
+            <p className="mt-2 text-sm text-slate-500">{showSavedOnly ? "Yoqtirgan telefoningizni saqlab qo'ying." : "Filtrlarni kamaytiring yoki boshqa model yozing."}</p>
+            <button onClick={()=>{ setShowSavedOnly(false); resetFilters(); }} className="mt-5 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white">Filtrlarni tozalash</button>
           </div>
         ) : (
           <>
@@ -637,9 +649,18 @@ function Input({ label, value, onChange, placeholder }: { label: string; value: 
 }
 
 function ProductCard({ phone: p }: { phone: Phone }) {
+  const [saved, setSaved] = useState(false);
+  useEffect(()=>{ try{ const ids=JSON.parse(localStorage.getItem("zebo_saved")||"[]"); setSaved(ids.includes(p.id)); }catch{} },[p.id]);
+  function toggleSave(e:any){ e.preventDefault(); e.stopPropagation(); try{ const ids=JSON.parse(localStorage.getItem("zebo_saved")||"[]"); const next=ids.includes(p.id)?ids.filter((x:number)=>x!==p.id):[...ids,p.id]; localStorage.setItem("zebo_saved", JSON.stringify(next)); setSaved(next.includes(p.id)); }catch{} }
   return (
     <div className={`group relative overflow-hidden rounded-3xl bg-white shadow-[0_2px_12px_rgba(15,23,42,0.04)] ring-1 transition duration-200 hover:-translate-y-1 hover:shadow-[0_16px_40px_rgba(15,23,42,0.10)] ${p.is_vip ? "ring-amber-200" : "ring-slate-200/70"}`}>
-      {p.is_vip && <div className="absolute left-4 top-4 z-10 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800">TOP</div>}
+      <div className="absolute left-3 top-3 z-10 flex gap-2">
+        {p.is_vip && <div className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800 shadow-sm">TOP</div>}
+        {p.condition === "NEW" && <div className="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 shadow-sm">Yangi</div>}
+      </div>
+      <button onClick={toggleSave} aria-label="Saqlash" className={`absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full backdrop-blur ring-1 transition ${saved ? "bg-rose-500 text-white ring-rose-500" : "bg-white/90 text-slate-600 ring-black/10 hover:bg-white"}`}>
+        <svg className="w-4 h-4" viewBox="0 0 24 24" fill={saved?"currentColor":"none"} stroke="currentColor" strokeWidth="1.8"><path d="M12 21s-7-4.4-9.3-8.1C.8 9.8 1.3 6.8 3.4 4.7 5.6 2.4 9.2 2.2 11.6 4.2c.2.1.3.3.4.4.1-.1.2-.3.4-.4 2.4-2 6-1.8 8.2.5 2.1 2.1 2.6 5.1.7 8.2C19 16.6 12 21 12 21z"/></svg>
+      </button>
       <div className="aspect-[4/3] overflow-hidden bg-slate-100">
         {(p.image_url || (p.image_file_ids && p.image_file_ids[0])) ? (
           <img src={p.image_url || tgImageUrl(p.image_file_ids?.[0])} alt={`${p.brand} ${p.model}`} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]" loading="lazy" decoding="async" />
@@ -708,9 +729,12 @@ function DetailSheet({ phone: p, onClose }: { phone: Phone; onClose: () => void 
 
   async function submitOrder(e:any){
     e.preventDefault();
+    const cleanPhone = phone.replace(/[^\d+]/g, "");
+    if (name.trim().length < 2) { setMsg("Ismingizni kiriting."); return; }
+    if (cleanPhone.length < 9) { setMsg("Telefon raqamingizni to'g'ri kiriting."); return; }
     setBusy(true); setMsg("");
     try {
-      await createOrder({phone_id: p.id, name, phone, note, delivery_type: deliveryType});
+      await createOrder({phone_id: p.id, name: name.trim(), phone: cleanPhone, note, delivery_type: deliveryType});
       setMsg("So'rov yuborildi. Sotuvchi siz bilan bog'lanadi.");
       setShowOrder(false); setName(""); setPhone(""); setNote("");
     } catch(err:any) {
@@ -794,15 +818,18 @@ function DetailSheet({ phone: p, onClose }: { phone: Phone; onClose: () => void 
 
             {showOrder && (
               <form onSubmit={submitOrder} className="mt-3 rounded-2xl bg-white p-4 ring-1 ring-black/5 space-y-3">
-                <div className="text-sm font-semibold">Buyurtma/bron</div>
-                <input value={name} onChange={e=>setName(e.target.value)} placeholder="Ismingiz" className="w-full rounded-xl border px-3 py-2.5 text-sm" />
-                <input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Telefon raqamingiz" className="w-full rounded-xl border px-3 py-2.5 text-sm" />
-                <input value={note} onChange={e=>setNote(e.target.value)} placeholder="Izoh (ixtiyoriy)" className="w-full rounded-xl border px-3 py-2.5 text-sm" />
-                <select value={deliveryType} onChange={e=>setDeliveryType(e.target.value)} className="w-full rounded-xl border px-3 py-2.5 text-sm">
+                <div>
+                  <div className="text-sm font-semibold">Bron / buyurtma</div>
+                  <p className="mt-1 text-xs text-slate-500">Raqamingizni qoldiring — sotuvchi siz bilan bog'lanadi.</p>
+                </div>
+                <input value={name} onChange={e=>setName(e.target.value)} placeholder="Ismingiz" className="w-full rounded-xl border border-slate-200 px-3 py-3 text-sm outline-none focus:border-slate-400" />
+                <input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Telefon raqam (+998...)" inputMode="tel" className="w-full rounded-xl border border-slate-200 px-3 py-3 text-sm outline-none focus:border-slate-400" />
+                <select value={deliveryType} onChange={e=>setDeliveryType(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-3 text-sm outline-none focus:border-slate-400">
                   <option value="pickup">O'zim olib ketaman</option>
                   <option value="delivery">Yetkazib berish</option>
                 </select>
-                <button disabled={busy} type="submit" className="w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white disabled:opacity-60">{busy?"Yuborilmoqda...":"Yuborish"}</button>
+                <input value={note} onChange={e=>setNote(e.target.value)} placeholder="Izoh (ixtiyoriy)" className="w-full rounded-xl border border-slate-200 px-3 py-3 text-sm outline-none focus:border-slate-400" />
+                <button disabled={busy} type="submit" className="w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white disabled:opacity-60">{busy?"Yuborilmoqda...":"So'rov yuborish"}</button>
               </form>
             )}
             {msg && <div className="mt-3 rounded-xl bg-slate-100 p-3 text-sm text-slate-700">{msg}</div>}
