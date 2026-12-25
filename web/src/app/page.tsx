@@ -287,6 +287,56 @@ export default function HomePage() {
           ))}
         </section>
 
+        {/* Categories */}
+        <section className="mt-6">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-semibold tracking-tight">Kategoriyalar</h2>
+              <p className="mt-1 text-sm text-slate-500">Tez tanlang va mos telefonlarni ko'ring</p>
+            </div>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {[
+              ["Apple","iPhone modellari"],
+              ["Samsung","Galaxy seriyasi"],
+              ["Xiaomi","Xiaomi / Redmi"],
+              ["Yangi","NEW holat"],
+              ["Arzon","Eng past narx"],
+              ["Saqlangan","Sevimlilar"],
+            ].map(([title,sub])=> (
+              <button key={title} onClick={()=>{ haptic("light");
+                if(title==="Yangi") { set("condition","NEW"); set("sort","newest"); }
+                else if(title==="Arzon") { set("condition",""); set("sort","cheapest"); }
+                else if(title==="Saqlangan") { setShowSavedOnly(v=>!v); }
+                else { set("brand", title==="Xiaomi"?"Xiaomi":title); }
+                document.getElementById('phones')?.scrollIntoView({behavior:'smooth'});
+              }} className="rounded-2xl bg-white p-4 text-left ring-1 ring-black/5 shadow-sm hover:shadow-md transition">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-700"><IconPhone className="w-5 h-5"/></div>
+                <div className="mt-3 text-sm font-semibold text-slate-900">{title}</div>
+                <div className="mt-1 text-xs text-slate-500">{sub}</div>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* Promo banners */}
+        {(promos.length>0 || banner) && (
+          <section className="mt-6 grid gap-3 lg:grid-cols-3">
+            <div className="rounded-3xl bg-gradient-to-r from-amber-100 to-orange-50 p-5 ring-1 ring-amber-200/60 lg:col-span-2">
+              <div className="text-xs font-semibold uppercase tracking-wide text-amber-800">Aksiya va takliflar</div>
+              <div className="mt-2 text-2xl font-bold tracking-tight text-slate-900">{banner || "Eng yaxshi telefon takliflari"}</div>
+              <p className="mt-2 text-sm text-slate-600">Do'konlar bo'yicha chegirma va top e'lonlarni kuzating.</p>
+            </div>
+            <div className="rounded-3xl bg-white p-5 ring-1 ring-black/5 shadow-sm">
+              <div className="text-sm font-semibold text-slate-900">Bugun foydali</div>
+              <div className="mt-3 space-y-2 text-sm text-slate-600">
+                {(promos.slice(0,3).map((p:any)=> <div key={p.id} className="rounded-xl bg-slate-50 px-3 py-2">{p.shop_name ? `${p.shop_name}: ` : ""}{p.title}{p.discount_percent ? ` (-${p.discount_percent}%)`:""}</div>))}
+                {promos.length===0 && <div className="rounded-xl bg-slate-50 px-3 py-2">Yangi e'lonlarni ko'rib chiqing</div>}
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* Brand quick filters */}
         <section className="mt-5">
           <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -372,6 +422,25 @@ export default function HomePage() {
         )}
 
 
+
+        {/* Recommended */}
+        {!showSavedOnly && items.filter((p:any)=>p.is_vip).slice(0,4).length > 0 && (
+          <section className="mt-6">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-semibold tracking-tight">Tavsiya etiladi</h2>
+                <p className="mt-1 text-sm text-slate-500">Top e'lonlar va diqqatga sazovor takliflar</p>
+              </div>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
+              {items.filter((p:any)=>p.is_vip).slice(0,4).map((p)=>(
+                <button key={`rec-${p.id}`} onClick={() => { haptic("light"); setSelected(p); }} className="text-left">
+                  <ProductCard phone={p} />
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Grid */}
         <section id="phones">
@@ -472,16 +541,33 @@ export default function HomePage() {
         </section>
 
         {/* Footer */}
-        <footer className="mt-10 border-t border-black/5 py-8 text-sm text-slate-500">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="font-semibold text-slate-800">Zebo Market</div>
-              <div className="mt-1">Jizzaxdagi telefon savdosi uchun qulay onlayn vitrina.</div>
+        <footer className="mt-12 rounded-[28px] bg-white p-6 sm:p-8 ring-1 ring-black/5 shadow-sm">
+          <div className="grid gap-8 md:grid-cols-4">
+            <div className="md:col-span-2">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-900 text-white font-bold">Z</div>
+                <div>
+                  <div className="font-semibold text-slate-900">Zebo Market</div>
+                  <div className="text-xs text-slate-500">Jizzax telefon bozori</div>
+                </div>
+              </div>
+              <p className="mt-4 max-w-md text-sm leading-6 text-slate-600">Telefon narxlari, do'konlar va real e'lonlar — bitta qulay vitrinda. Xarid qilishdan oldin qurilmani joyida tekshiring.</p>
             </div>
-            <div className="flex flex-wrap gap-x-5 gap-y-2">
-              <span>Ro'yxatdan o'tish shart emas</span>
-              <span>Telegram: @zebomarket_bot</span>
-              <span>© 2026</span>
+            <div>
+              <div className="text-sm font-semibold text-slate-900">Bo'limlar</div>
+              <div className="mt-3 space-y-2 text-sm text-slate-600">
+                <button onClick={()=>document.getElementById('phones')?.scrollIntoView({behavior:'smooth'})} className="block hover:text-slate-900">Telefonlar</button>
+                <button onClick={()=>document.getElementById('shops')?.scrollIntoView({behavior:'smooth'})} className="block hover:text-slate-900">Do'konlar</button>
+                <button onClick={openAddPanel} className="block hover:text-slate-900">E'lon joylash</button>
+              </div>
+            </div>
+            <div>
+              <div className="text-sm font-semibold text-slate-900">Aloqa</div>
+              <div className="mt-3 space-y-2 text-sm text-slate-600">
+                <a href="https://t.me/zebomarket_bot" target="_blank" rel="noreferrer" className="block hover:text-slate-900">@zebomarket_bot</a>
+                <div>Jizzax, Zebo savdo markazi</div>
+                <div className="text-slate-400">© 2026 Zebo Market</div>
+              </div>
             </div>
           </div>
         </footer>
