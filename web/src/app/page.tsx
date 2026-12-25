@@ -357,6 +357,27 @@ export default function HomePage() {
           </section>
         )}
 
+        {/* Popular brands */}
+        <section className="mt-6">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-semibold tracking-tight">Mashhur brendlar</h2>
+              <p className="mt-1 text-sm text-slate-500">Bir bosishda kerakli bo'limga o'ting</p>
+            </div>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {["Apple","Samsung","Xiaomi","Redmi","Honor","Vivo"].map((b)=>{
+              const count = items.filter((x:any)=>String(x.brand||"").toLowerCase()===b.toLowerCase()).length;
+              return (
+                <button key={b} onClick={()=>{ set("brand", b); document.getElementById('phones')?.scrollIntoView({behavior:'smooth'}); }} className="rounded-2xl bg-white p-4 text-left ring-1 ring-black/5 shadow-sm hover:shadow-md transition">
+                  <div className="text-sm font-bold text-slate-900">{b}</div>
+                  <div className="mt-1 text-xs text-slate-500">{count ? `${count} ta e'lon` : "Ko'rish"}</div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
         {/* Brand quick filters */}
         <section className="mt-5">
           <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -442,6 +463,45 @@ export default function HomePage() {
         )}
 
 
+
+        {/* Discounted */}
+        {!showSavedOnly && items.filter((p:any)=>Number((p as any).discount_percent||0) > 0).slice(0,4).length > 0 && (
+          <section className="mt-6">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-semibold tracking-tight">Chegirmadagi takliflar</h2>
+                <p className="mt-1 text-sm text-slate-500">Narxi tushgan yoki aksiya qo'yilgan e'lonlar</p>
+              </div>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
+              {items.filter((p:any)=>Number((p as any).discount_percent||0) > 0).slice(0,4).map((p)=>(
+                <button key={`disc-${p.id}`} onClick={() => { haptic("light"); setSelected(p); }} className="text-left">
+                  <ProductCard phone={p} />
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Cheapest */}
+        {!showSavedOnly && items.length > 0 && (
+          <section className="mt-6">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-semibold tracking-tight">Eng arzon takliflar</h2>
+                <p className="mt-1 text-sm text-slate-500">Budjetga mos variantlar</p>
+              </div>
+              <button onClick={()=>{ set("sort","cheapest"); document.getElementById('phones')?.scrollIntoView({behavior:'smooth'}); }} className="text-sm font-medium text-slate-700 underline underline-offset-4">Hammasi</button>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
+              {[...items].sort((a:any,b:any)=>Number(a.price_uzs||a.price_usd*13000||0)-Number(b.price_uzs||b.price_usd*13000||0)).slice(0,4).map((p)=>(
+                <button key={`cheap-${p.id}`} onClick={() => { haptic("light"); setSelected(p); }} className="text-left">
+                  <ProductCard phone={p} />
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Recommended */}
         {!showSavedOnly && items.filter((p:any)=>p.is_vip).slice(0,4).length > 0 && (
