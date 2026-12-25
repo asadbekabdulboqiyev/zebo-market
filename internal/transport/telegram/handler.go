@@ -139,10 +139,12 @@ func (h *Handler) handleMessage(ctx context.Context, m *Message) {
 	 	h.handleAdminBanner(ctx, m)
 	 case strings.HasPrefix(text, "/setticker "):
 	 	h.handleAdminSetTicker(ctx, m)
-	case text == "📦 Mening telefonlarim" || text == "/myphones":
+	case text == "📦 Mening telefonlarim" || text == "📦 Mening e'lonlarim" || text == "/myphones":
 		h.handleMyPhones(ctx, m)
-	case text == "🔍 Telefon qidirish":
+	case text == "🔍 Telefon qidirish" || text == "📱 Marketni ochish":
 		h.sendSearchButton(ctx, m.Chat.ID)
+	case text == "ℹ️ Yordam":
+		h.handleStart(ctx, m)
 	case strings.HasPrefix(text, "/sold_"):
 		idStr := strings.TrimPrefix(text, "/sold_")
 		id, _ := strconv.ParseInt(idStr, 10, 64)
@@ -162,11 +164,15 @@ func (h *Handler) handleMessage(ctx context.Context, m *Message) {
 
 func (h *Handler) handleStart(ctx context.Context, m *Message) {
 	_, _ = h.Repo.UpsertUser(ctx, m.From.ID, m.From.Username, m.From.FirstName, m.From.LastName, m.From.LanguageCode)
-	msg := "👋 <b>Zebo-Market</b>ga xush kelibsiz!\n\n" +
-		"Bu bot orqali Jizzax (va tez orada butun O'zbekiston) bozorlaridagi telefon narxlarini bir zumda topasiz.\n\n" +
-		"🔎 <b>Qidirish</b> — Mini App orqali qulay filtrlar bilan qidiring.\n" +
-		"📢 <b>Sotuvchilar</b> — kanal postingizni botga ulang, telefonlar avtomatik vitrinaga tushadi.\n\n" +
-		"Quyidagi menyudan tanlang:"
+	name := ""
+	if m.From != nil && strings.TrimSpace(m.From.FirstName) != "" { name = ", " + m.From.FirstName }
+	msg := "✨ <b>Zebo Market</b>ga xush kelibsiz" + name + "!\n\n" +
+		"Jizzaxdagi telefon narxlari va do‘konlar — bitta joyda.\n\n" +
+		"📱 <b>Telefon qidirish</b> — Mini App’da qulay filtrlar\n" +
+		"🏪 <b>Do‘konlar</b> — narxlar, kontakt, joylashuv\n" +
+		"➕ <b>E’lon qo‘shish</b> — do‘kon egasi botga matn yuboradi\n\n" +
+		"<i>Masalan:</i> <code>iPhone 13 128GB 350$</code>\n\n" +
+		"Pastdagi tugma orqali boshlang 👇"
 	_ = h.Bot.SendMessage(ctx, m.Chat.ID, msg, h.mainMenuMarkup())
 }
 
@@ -174,14 +180,14 @@ func (h *Handler) mainMenuMarkup() ReplyKeyboardMarkup {
 	return ReplyKeyboardMarkup{
 		ResizeKeyboard: true,
 		Keyboard: [][]KeyboardButton{
-			{{Text: "🔍 Telefon qidirish", WebApp: &WebAppInfo{URL: h.WebAppURL}}},
-			{{Text: "📦 Mening telefonlarim"}},
+			{{Text: "📱 Marketni ochish", WebApp: &WebAppInfo{URL: h.WebAppURL}}},
+			{{Text: "📦 Mening e'lonlarim"}, {Text: "ℹ️ Yordam"}},
 		},
 	}
 }
 
 func (h *Handler) sendMainMenu(ctx context.Context, chatID int64) {
-	_ = h.Bot.SendMessage(ctx, chatID, "Menyu:", h.mainMenuMarkup())
+	_ = h.Bot.SendMessage(ctx, chatID, "Quyidagi menyudan tanlang:", h.mainMenuMarkup())
 }
 
 func (h *Handler) sendSearchButton(ctx context.Context, chatID int64) {
