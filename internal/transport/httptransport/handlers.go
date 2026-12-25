@@ -51,6 +51,7 @@ func (s *Server) Router() http.Handler {
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]string{"status": "ok"}) })
 
 	r.Route("/api/v1", func(r chi.Router) {
+		r.Use(RateLimit(120, time.Minute))
 		r.Use(OptionalWebAppAuth(s.BotToken, s.InitDataMax))
 
 		r.Get("/malls", s.handleMalls)
