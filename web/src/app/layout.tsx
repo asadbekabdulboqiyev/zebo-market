@@ -3,8 +3,9 @@ import Script from "next/script";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Zebo Market — Telefonlar vitrini",
-  description: "Zebo savdo markazidagi telefon narxlari va mavjudligi",
+  title: "Zebo Market — Jizzax telefon bozori",
+  description: "Jizzaxdagi telefon do'konlari, narxlar, holati va bron qilish. Real do'konlar, qulay qidiruv.",
+  manifest: "/site.webmanifest",
 };
 
 export const viewport: Viewport = {

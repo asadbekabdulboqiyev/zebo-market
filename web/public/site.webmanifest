@@ -1,0 +1,9 @@
+{
+  "name": "Zebo Market",
+  "short_name": "Zebo",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F6F7FB",
+  "theme_color": "#0B1220",
+  "icons": []
+}
