@@ -90,3 +90,30 @@ export async function fetchPromotions(): Promise<any[]> {
 export async function fetchSettings(): Promise<any> {
   try { return await apiFetch<any>("/settings"); } catch { return {banner_text:"", ticker_enabled:false}; }
 }
+
+async function authApiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const initData = getInitData();
+  const res = await fetch(`${getApiBase()}${path}`, {
+    ...init,
+    headers: { "Content-Type": "application/json", "Authorization": `tma ${initData}`, ...(init?.headers || {}) },
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+export async function fetchMyShop(): Promise<any> {
+  return authApiFetch<any>("/me/shop");
+}
+
+export async function createMyPhone(payload: any): Promise<any> {
+  return authApiFetch<any>("/me/shop/phones", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function markMyPhoneSold(id: number): Promise<any> {
+  return authApiFetch<any>(`/me/shop/phones/${id}/sold`, { method: "POST" });
+}
+
+export async function deleteMyPhone(id: number): Promise<any> {
+  return authApiFetch<any>(`/me/shop/phones/${id}`, { method: "DELETE" });
+}

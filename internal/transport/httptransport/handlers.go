@@ -3,6 +3,7 @@ package httptransport
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -65,6 +66,10 @@ func (s *Server) Router() http.Handler {
 		r.Group(func(r chi.Router) {
 			r.Use(WebAppAuth(s.BotToken, s.InitDataMax))
 			r.Get("/me", s.handleMe)
+			r.Get("/me/shop", s.handleMyShop)
+			r.Post("/me/shop/phones", s.handleCreateMyPhone)
+			r.Post("/me/shop/phones/{id}/sold", s.handleMyPhoneSold)
+			r.Delete("/me/shop/phones/{id}", s.handleMyPhoneDelete)
 			r.Post("/requests", s.handleCreateRequest)
 		})
 
@@ -328,4 +333,87 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	banner := s.Repo.GetSetting(r.Context(), "banner_text", "Zebo Market — telefon narxlari bir joyda")
 	ticker := s.Repo.GetSetting(r.Context(), "ticker_enabled", "1")
 	writeJSON(w, 200, map[string]any{"banner_text": banner, "ticker_enabled": ticker == "1"})
+}
+
+func (s *Server) handleMyShop(w http.ResponseWriter, r *http.Request) {
+	initData := InitDataFromContext(r.Context())
+	if initData == nil || initData.User.ID == 0 { httpError(w, 401, "unauthorized"); return }
+	u, err := s.Repo.UpsertUser(r.Context(), initData.User.ID, initData.User.Username, initData.User.FirstName, initData.User.LastName, initData.User.LanguageCode)
+	if err != nil { httpError(w, 500, err.Error()); return }
+	shop, err := s.Repo.GetShopByOwner(r.Context(), u.ID)
+	if err != nil { httpError(w, 500, err.Error()); return }
+	if shop == nil { writeJSON(w, 200, map[string]any{"shop": nil}); return }
+	phones, _ := s.Repo.ListShopPhones(r.Context(), shop.ID, 100)
+	writeJSON(w, 200, map[string]any{"shop": shop, "phones": phones})
+}
+
+type createPhoneReq struct {
+	Brand string `json:"brand"`
+	Model string `json:"model"`
+	StorageGB int `json:"storage_gb"`
+	RAMGB int `json:"ram_gb"`
+	Condition string `json:"condition"`
+	PriceUSD float64 `json:"price_usd"`
+	BatteryHealth *int `json:"battery_health"`
+	Description string `json:"description"`
+}
+
+func (s *Server) handleCreateMyPhone(w http.ResponseWriter, r *http.Request) {
+	initData := InitDataFromContext(r.Context())
+	if initData == nil || initData.User.ID == 0 { httpError(w, 401, "unauthorized"); return }
+	u, err := s.Repo.UpsertUser(r.Context(), initData.User.ID, initData.User.Username, initData.User.FirstName, initData.User.LastName, initData.User.LanguageCode)
+	if err != nil { httpError(w, 500, err.Error()); return }
+	shop, err := s.Repo.GetShopByOwner(r.Context(), u.ID)
+	if err != nil { httpError(w, 500, err.Error()); return }
+	if shop == nil { httpError(w, 403, "shop_not_found"); return }
+	var req createPhoneReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil { httpError(w, 400, "bad json"); return }
+	if strings.TrimSpace(req.Brand) == "" || strings.TrimSpace(req.Model) == "" || req.PriceUSD <= 0 {
+		httpError(w, 400, "brand, model, price_usd required"); return
+	}
+	rate := 12600.0
+	priceUZS := req.PriceUSD * rate
+	var storage, ram *int
+	if req.StorageGB>0 { storage = &req.StorageGB }
+	if req.RAMGB>0 { ram = &req.RAMGB }
+	cond := strings.ToUpper(strings.TrimSpace(req.Condition))
+	if cond != "NEW" { cond = "USED" }
+	p := postgres.UpsertPhoneParams{
+		ShopID: shop.ID, MallID: shop.MallID,
+		RawText: fmt.Sprintf("%s %s %dGB $%.0f", req.Brand, req.Model, req.StorageGB, req.PriceUSD),
+		Brand: req.Brand, Model: req.Model, ModelCanonical: strings.ToLower(strings.TrimSpace(req.Model)),
+		StorageGB: storage, RAMGB: ram,
+		Condition: domain.PhoneCondition(cond),
+		BatteryHealth: req.BatteryHealth,
+		PriceUSD: &req.PriceUSD, PriceUZS: &priceUZS, ExchangeRate: &rate,
+	}
+	phone, err := s.Repo.UpsertPhoneFromChannel(r.Context(), p)
+	if err != nil { httpError(w, 500, err.Error()); return }
+	writeJSON(w, 201, map[string]any{"ok":true, "phone": phone})
+}
+
+func (s *Server) handleMyPhoneSold(w http.ResponseWriter, r *http.Request) {
+	initData := InitDataFromContext(r.Context())
+	if initData == nil || initData.User.ID == 0 { httpError(w, 401, "unauthorized"); return }
+	u, err := s.Repo.UpsertUser(r.Context(), initData.User.ID, initData.User.Username, initData.User.FirstName, initData.User.LastName, initData.User.LanguageCode)
+	if err != nil { httpError(w, 500, err.Error()); return }
+	shop, err := s.Repo.GetShopByOwner(r.Context(), u.ID)
+	if err != nil || shop == nil { httpError(w, 403, "shop_not_found"); return }
+	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err := s.Repo.MarkPhoneSold(r.Context(), id, shop.ID); err != nil { httpError(w, 500, err.Error()); return }
+	writeJSON(w, 200, map[string]any{"ok":true})
+}
+
+func (s *Server) handleMyPhoneDelete(w http.ResponseWriter, r *http.Request) {
+	initData := InitDataFromContext(r.Context())
+	if initData == nil || initData.User.ID == 0 { httpError(w, 401, "unauthorized"); return }
+	u, err := s.Repo.UpsertUser(r.Context(), initData.User.ID, initData.User.Username, initData.User.FirstName, initData.User.LastName, initData.User.LanguageCode)
+	if err != nil { httpError(w, 500, err.Error()); return }
+	shop, err := s.Repo.GetShopByOwner(r.Context(), u.ID)
+	if err != nil || shop == nil { httpError(w, 403, "shop_not_found"); return }
+	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	// ensure phone belongs to shop
+	_, err = s.Repo.Pool.Exec(r.Context(), `DELETE FROM phones WHERE id=$1 AND shop_id=$2`, id, shop.ID)
+	if err != nil { httpError(w, 500, err.Error()); return }
+	writeJSON(w, 200, map[string]any{"ok":true})
 }

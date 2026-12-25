@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Mall, Phone, SearchFilters, Shop } from "@/types";
-import { fetchMalls, fetchShopPhones, fetchShops, formatUSD, formatUZS, logSearch, searchPhones, tgContactLink } from "@/lib/api";
+import { fetchMalls, fetchShopPhones, fetchShops, formatUSD, formatUZS, logSearch, searchPhones, tgContactLink, fetchPromotions, fetchSettings, fetchMyShop, createMyPhone, markMyPhoneSold, deleteMyPhone } from "@/lib/api";
 
 const DEFAULT_FILTERS: SearchFilters = {
   q: "",
@@ -36,6 +36,12 @@ export default function HomePage() {
   const [shops, setShops] = useState<Shop[]>([]);
   const [promos, setPromos] = useState<any[]>([]);
   const [banner, setBanner] = useState<string>("");
+  const [tickerEnabled, setTickerEnabled] = useState<boolean>(true);
+  const [showAdd, setShowAdd] = useState(false);
+  const [myShop, setMyShop] = useState<any>(null);
+  const [myPhones, setMyPhones] = useState<any[]>([]);
+  const [addForm, setAddForm] = useState({brand:"", model:"", storage_gb:"", price_usd:"", condition:"USED"});
+  const [addMsg, setAddMsg] = useState<string>("");
   const [filters, setFilters] = useState<SearchFilters>(DEFAULT_FILTERS);
   const [items, setItems] = useState<Phone[]>([]);
   const [total, setTotal] = useState(0);
@@ -103,9 +109,44 @@ export default function HomePage() {
     return Array.from(new Set([...BRANDS, ...fromItems]));
   }, [items]);
 
+  async function openAddPanel() {
+    setAddMsg("");
+    setShowAdd(true);
+    try {
+      const data = await fetchMyShop();
+      setMyShop(data.shop || null);
+      setMyPhones(data.phones || []);
+    } catch (e:any) {
+      setMyShop(null);
+      setMyPhones([]);
+      setAddMsg("Telegram orqali oching (Mini App). Yoki botdan foydalaning: @zebomarket_bot");
+    }
+  }
+
+  async function submitAddPhone(e: any) {
+    e.preventDefault();
+    setAddMsg("Saqlanmoqda...");
+    try {
+      await createMyPhone({
+        brand: addForm.brand,
+        model: addForm.model,
+        storage_gb: Number(addForm.storage_gb || 0),
+        price_usd: Number(addForm.price_usd || 0),
+        condition: addForm.condition,
+      });
+      setAddMsg("✅ E'lon qo'shildi!");
+      setAddForm({brand:"", model:"", storage_gb:"", price_usd:"", condition:"USED"});
+      const data = await fetchMyShop();
+      setMyShop(data.shop || null);
+      setMyPhones(data.phones || []);
+    } catch (err:any) {
+      setAddMsg("Xatolik: " + (err?.message || "saqlanmadi"));
+    }
+  }
+
   return (
     <main className="min-h-screen bg-[#F6F7FB] text-slate-900 safe-bottom">
-      {(banner || promos.length>0) && (
+      {tickerEnabled && (banner || promos.length>0) && (
         <div className="sticky top-0 z-40 bg-slate-950/95 text-white backdrop-blur">
           <div className="mx-auto max-w-7xl px-4 py-2 flex items-center gap-3 overflow-hidden">
             <span className="shrink-0 rounded-full bg-emerald-500/20 text-emerald-300 px-2 py-0.5 text-[10px] font-semibold">AKSIYA</span>
@@ -130,14 +171,12 @@ export default function HomePage() {
               <div className="mt-1 text-[11px] text-slate-500">Jizzax telefon bozori • onlayn vitrina</div>
             </div>
           </div>
-          <a
-            href="https://t.me/zebomarket_bot"
-            target="_blank"
-            rel="noreferrer"
-            className="hidden rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800 sm:inline-flex"
+          <button
+            onClick={openAddPanel}
+            className="rounded-xl bg-slate-900 px-3.5 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800"
           >
-            E'lon joylash
-          </a>
+            + E'lon joylash
+          </button>
         </div>
       </div>
 
@@ -368,6 +407,67 @@ export default function HomePage() {
           </div>
         </footer>
       </div>
+
+      {showAdd && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4" onClick={() => setShowAdd(false)}>
+          <div className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-white p-5 shadow-2xl max-h-[90vh] overflow-auto" onClick={(e)=>e.stopPropagation()}>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-lg font-semibold">E'lon qo'shish</div>
+                <div className="text-xs text-slate-500">Telegram Mini App ichida tez qo'shish</div>
+              </div>
+              <button onClick={()=>setShowAdd(false)} className="rounded-xl bg-slate-100 px-3 py-2 text-sm">Yopish</button>
+            </div>
+
+            {myShop ? (
+              <div className="mt-4">
+                <div className="rounded-2xl bg-slate-50 p-3 text-sm">
+                  <div className="font-medium">{myShop.shop_name}</div>
+                  <div className="text-slate-500">Do'kon №{myShop.shop_number} • {myShop.active_listings} ta e'lon</div>
+                </div>
+                <form onSubmit={submitAddPhone} className="mt-4 grid grid-cols-2 gap-3">
+                  <input className="rounded-xl border px-3 py-2.5 text-sm" placeholder="Brend (Apple)" value={addForm.brand} onChange={e=>setAddForm({...addForm, brand:e.target.value})} />
+                  <input className="rounded-xl border px-3 py-2.5 text-sm" placeholder="Model (iPhone 13)" value={addForm.model} onChange={e=>setAddForm({...addForm, model:e.target.value})} />
+                  <input className="rounded-xl border px-3 py-2.5 text-sm" placeholder="Xotira (128)" value={addForm.storage_gb} onChange={e=>setAddForm({...addForm, storage_gb:e.target.value})} />
+                  <input className="rounded-xl border px-3 py-2.5 text-sm" placeholder="Narx USD (350)" value={addForm.price_usd} onChange={e=>setAddForm({...addForm, price_usd:e.target.value})} />
+                  <select className="rounded-xl border px-3 py-2.5 text-sm col-span-2" value={addForm.condition} onChange={e=>setAddForm({...addForm, condition:e.target.value})}>
+                    <option value="USED">Ishlatilgan</option>
+                    <option value="NEW">Yangi</option>
+                  </select>
+                  <button type="submit" className="col-span-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white">Saqlash</button>
+                </form>
+                {addMsg && <div className="mt-3 text-sm text-slate-600">{addMsg}</div>}
+
+                <div className="mt-5">
+                  <div className="text-sm font-medium mb-2">So'nggi e'lonlaringiz</div>
+                  <div className="space-y-2">
+                    {myPhones.slice(0,8).map((p:any)=>(
+                      <div key={p.id} className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm">
+                        <div className="min-w-0">
+                          <div className="font-medium truncate">{p.brand} {p.model} {p.storage_gb?`${p.storage_gb}GB`:""}</div>
+                          <div className="text-xs text-slate-500">${p.price_usd} • {p.status}</div>
+                        </div>
+                        <div className="flex gap-2 shrink-0">
+                          <button onClick={async()=>{ try{ await markMyPhoneSold(p.id); const d=await fetchMyShop(); setMyPhones(d.phones||[]);}catch(e:any){setAddMsg(e.message)} }} className="rounded-lg bg-emerald-50 px-2 py-1 text-xs text-emerald-700">Sotildi</button>
+                          <button onClick={async()=>{ try{ await deleteMyPhone(p.id); const d=await fetchMyShop(); setMyPhones(d.phones||[]);}catch(e:any){setAddMsg(e.message)} }} className="rounded-lg bg-rose-50 px-2 py-1 text-xs text-rose-700">O'chirish</button>
+                        </div>
+                      </div>
+                    ))}
+                    {myPhones.length===0 && <div className="text-xs text-slate-500">Hozircha e'lon yo'q.</div>}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-4 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">
+                <p>Bu bo'lim do'kon egalari uchun (Telegram Mini App orqali).</p>
+                <p className="mt-2">Botga kiring va e'lonni matn ko'rinishida yuboring: <b>@zebomarket_bot</b></p>
+                <a href="https://t.me/zebomarket_bot" target="_blank" rel="noreferrer" className="mt-3 inline-flex rounded-xl bg-slate-900 px-4 py-2.5 text-white">Botni ochish</a>
+                {addMsg && <div className="mt-3 text-xs text-rose-600">{addMsg}</div>}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {selectedShop && (
         <ShopSheet
