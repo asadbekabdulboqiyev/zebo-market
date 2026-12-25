@@ -63,6 +63,7 @@ export default function HomePage() {
   const [filters, setFilters] = useState<SearchFilters>(DEFAULT_FILTERS);
   const [items, setItems] = useState<Phone[]>([]);
   const [total, setTotal] = useState(0);
+  const [visibleCount, setVisibleCount] = useState(24);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
@@ -100,6 +101,8 @@ export default function HomePage() {
     } catch {}
   }, []);
   const effectiveFilters = useMemo(() => ({ ...filters, q: debouncedQ }), [filters, debouncedQ]);
+
+  useEffect(() => { setVisibleCount(24); }, [effectiveFilters]);
 
   useEffect(() => {
     let cancelled = false;
@@ -355,13 +358,22 @@ export default function HomePage() {
             <button onClick={resetFilters} className="mt-5 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white">Filtrlarni tozalash</button>
           </div>
         ) : (
+          <>
           <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            {items.map((p) => (
+            {items.slice(0, visibleCount).map((p) => (
               <button key={p.id} onClick={() => { haptic("light"); setSelected(p); }} className="text-left">
                 <ProductCard phone={p} />
               </button>
             ))}
           </div>
+          {items.length > visibleCount && (
+            <div className="mt-5 flex justify-center">
+              <button onClick={() => setVisibleCount(c => c + 24)} className="rounded-2xl bg-white px-6 py-3 text-sm font-semibold text-slate-900 ring-1 ring-black/10 shadow-sm hover:bg-slate-50">
+                Yana ko'rsatish
+              </button>
+            </div>
+          )}
+          </>
         )}
         </section>
 
@@ -381,7 +393,7 @@ export default function HomePage() {
               <button key={shop.id} onClick={() => openShop(shop)} className="text-left">
                 <div className="group overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-black/5 transition hover:-translate-y-0.5 hover:shadow-md">
                   <div className="relative h-28 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-700">
-                    {shop.cover_url ? <img src={shop.cover_url} alt={shop.shop_name} className="h-full w-full object-cover opacity-70" loading="lazy" /> : null}
+                    {shop.cover_url ? <img src={shop.cover_url} alt={shop.shop_name} className="h-full w-full object-cover opacity-70" loading="lazy" decoding="async" /> : null}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/35 to-transparent" />
                     <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-3">
                       <div>
@@ -617,7 +629,7 @@ function ProductCard({ phone: p }: { phone: Phone }) {
       {p.is_vip && <div className="absolute left-4 top-4 z-10 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800">TOP</div>}
       <div className="aspect-[4/3] overflow-hidden bg-slate-100">
         {(p.image_url || (p.image_file_ids && p.image_file_ids[0])) ? (
-          <img src={p.image_url || tgImageUrl(p.image_file_ids?.[0])} alt={`${p.brand} ${p.model}`} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]" loading="lazy" />
+          <img src={p.image_url || tgImageUrl(p.image_file_ids?.[0])} alt={`${p.brand} ${p.model}`} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]" loading="lazy" decoding="async" />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200">
             <div className="text-center">
@@ -862,7 +874,7 @@ function ShopSheet({ shop, phones, loading, onClose, onOpenPhone }: { shop: Shop
                   {phones.map((p) => (
                     <button key={p.id} onClick={() => onOpenPhone(p)} className="flex gap-3 rounded-2xl bg-white p-3 text-left ring-1 ring-black/5 transition hover:shadow-sm">
                       <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-slate-100">
-                        {(p.image_url || p.image_file_ids?.[0]) ? <img src={p.image_url || tgImageUrl(p.image_file_ids?.[0])} alt={p.model} className="h-full w-full object-cover" loading="lazy" /> : <div className="flex h-full w-full items-center justify-center text-slate-400"><IconPhone className="w-8 h-8"/></div>}
+                        {(p.image_url || p.image_file_ids?.[0]) ? <img src={p.image_url || tgImageUrl(p.image_file_ids?.[0])} alt={p.model} className="h-full w-full object-cover" loading="lazy" decoding="async" /> : <div className="flex h-full w-full items-center justify-center text-slate-400"><IconPhone className="w-8 h-8"/></div>}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-semibold text-slate-900">{p.brand} {p.model}</div>

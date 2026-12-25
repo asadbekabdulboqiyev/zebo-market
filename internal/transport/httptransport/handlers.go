@@ -97,6 +97,7 @@ func (s *Server) Router() http.Handler {
 }
 
 func (s *Server) handleMalls(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "public, max-age=60, stale-while-revalidate=300")
 	malls, err := s.Repo.ListMalls(r.Context())
 	if err != nil {
 		httpError(w, 500, err.Error())
@@ -106,6 +107,7 @@ func (s *Server) handleMalls(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleShops(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "public, max-age=30, stale-while-revalidate=120")
 	mall := strings.TrimSpace(r.URL.Query().Get("mall"))
 	items, err := s.Repo.ListShops(r.Context(), mall)
 	if err != nil { httpError(w, 500, err.Error()); return }
@@ -113,6 +115,7 @@ func (s *Server) handleShops(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleGetShop(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "public, max-age=30, stale-while-revalidate=120")
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil { httpError(w, 400, "invalid id"); return }
 	shop, err := s.Repo.GetShopByID(r.Context(), id)
@@ -122,6 +125,7 @@ func (s *Server) handleGetShop(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleShopPhones(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "public, max-age=20, stale-while-revalidate=60")
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil { httpError(w, 400, "invalid id"); return }
 	shop, err := s.Repo.GetShopByID(r.Context(), id)
@@ -332,12 +336,14 @@ func httpError(w http.ResponseWriter, status int, msg string) {
 var _ = context.Background
 
 func (s *Server) handlePromotions(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "public, max-age=30, stale-while-revalidate=120")
 	items, err := s.Repo.ListPromotions(r.Context())
 	if err != nil { httpError(w, 500, err.Error()); return }
 	writeJSON(w, 200, map[string]any{"items": items})
 }
 
 func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "public, max-age=30, stale-while-revalidate=120")
 	banner := s.Repo.GetSetting(r.Context(), "banner_text", "Zebo Market — telefon narxlari bir joyda")
 	ticker := s.Repo.GetSetting(r.Context(), "ticker_enabled", "1")
 	writeJSON(w, 200, map[string]any{"banner_text": banner, "ticker_enabled": ticker == "1"})
