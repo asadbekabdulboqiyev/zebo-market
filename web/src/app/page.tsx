@@ -167,7 +167,7 @@ export default function HomePage() {
         condition: addForm.condition,
         image_url: addForm.image_url,
       });
-      setAddMsg("✅ E'lon qo'shildi!");
+      setAddMsg("E'lon qo'shildi.");
       setAddForm({brand:"", model:"", storage_gb:"", price_usd:"", condition:"USED", image_url:""});
       const data = await fetchMyShop();
       setMyShop(data.shop || null);
@@ -180,14 +180,18 @@ export default function HomePage() {
   return (
     <main className="min-h-screen bg-[#F6F7FB] text-slate-900 pb-24 sm:pb-0">
       {tickerEnabled && (banner || promos.length>0) && (
-        <div className="sticky top-0 z-40 bg-slate-950/95 text-white backdrop-blur">
-          <div className="mx-auto max-w-7xl px-4 py-2 flex items-center gap-3 overflow-hidden">
-            <span className="shrink-0 rounded-full bg-emerald-500/20 text-emerald-300 px-2 py-0.5 text-[10px] font-semibold">AKSIYA</span>
-            <div className="marquee whitespace-nowrap text-xs sm:text-sm text-slate-100">
-              <span className="mr-8">{banner || "Zebo Market — eng yaxshi takliflar"}</span>
+        <div className="sticky top-0 z-40 border-b border-white/10 bg-[#0B1220]/95 text-white backdrop-blur-xl">
+          <div className="mx-auto max-w-7xl px-4 py-2.5 flex items-center gap-3 overflow-hidden">
+            <span className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-emerald-300 ring-1 ring-emerald-400/20">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>YANGILIK
+            </span>
+            <div className="marquee whitespace-nowrap text-xs sm:text-sm text-slate-200/95">
+              <span className="mr-10">{banner || "Zebo Market — eng yaxshi takliflar bir joyda"}</span>
               {promos.map((p:any)=> (
-                <span key={p.id} className="mr-8">{p.shop_name ? p.shop_name + ": " : ""}{p.title}{p.discount_percent ? ` (-${p.discount_percent}%)` : ""}</span>
+                <span key={p.id} className="mr-10"><span className="text-white/40 mr-2">•</span>{p.shop_name ? p.shop_name + ": " : ""}{p.title}{p.discount_percent ? ` (-${p.discount_percent}%)` : ""}</span>
               ))}
+              <span className="mr-10 text-white/40">•</span>
+              <span className="mr-10">{banner || "Zebo Market — eng yaxshi takliflar bir joyda"}</span>
             </div>
           </div>
         </div>
@@ -213,7 +217,7 @@ export default function HomePage() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-4 pb-20 pt-5 sm:px-6 sm:pt-8">
+      <div className="mx-auto max-w-7xl px-4 pb-24 pt-5 sm:px-6 sm:pt-8">
         {/* Hero */}
         <section className="overflow-hidden rounded-[28px] bg-[radial-gradient(ellipse_at_top_right,_#1e3a5f_0%,_#0B1220_45%,_#0a1020_100%)] text-white shadow-[0_20px_60px_rgba(11,18,32,0.25)] ring-1 ring-white/10">
           <div className="grid gap-5 px-4 py-5 sm:px-7 sm:py-7 lg:grid-cols-[1.2fr_0.8fr] lg:items-end">
@@ -249,15 +253,15 @@ export default function HomePage() {
               </div>
 
               <div className="mt-4 flex flex-wrap gap-2 text-xs text-white/75">
-                <span className="rounded-full bg-white/10 px-3 py-1.5">✓ Ro‘yxatdan o‘tish yo‘q</span>
-                <span className="rounded-full bg-white/10 px-3 py-1.5">✓ To‘g‘ridan-to‘g‘ri sotuvchi bilan aloqa</span>
-                <span className="rounded-full bg-white/10 px-3 py-1.5">✓ Zebo Jizzax do‘konlari</span>
+                <span className="rounded-full bg-white/10 px-3 py-1.5">Ro'yxatdan o'tish shart emas</span>
+                <span className="rounded-full bg-white/10 px-3 py-1.5">Sotuvchi bilan to'g'ridan-to'g'ri aloqa</span>
+                <span className="rounded-full bg-white/10 px-3 py-1.5">Zebo Jizzax do'konlari</span>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <StatCard label="E'lonlar" value={String(total || items.length || 0)} />
-              <StatCard label="Do'konlar" value={String(new Set(items.map(i => i.shop_name)).size || 9)} />
+              <StatCard label="Do'konlar" value={String(shops.length || new Set(items.map(i => i.shop_name)).size || 0)} />
               <StatCard label="Shahar" value="Jizzax" />
               <StatCard label="Aloqa" value="1 klik" />
             </div>
@@ -335,30 +339,17 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* Brands */}
-        <section className="mt-6" id="brands">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-base sm:text-lg font-semibold tracking-tight">Brendlar</h2>
-            <button onClick={resetFilters} className="text-xs text-slate-500">Tozalash</button>
-          </div>
-          <div className="mt-3 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-            {["","Apple","Samsung","Xiaomi","Redmi","Poco","Vivo","Realme","Infinix","Tecno","Honor"].map((b)=>(
-              <button key={b||"all"} onClick={()=>{ setFilters({...filters, brand:b}); setTimeout(()=>{},0); }}
-                className={`shrink-0 rounded-full px-4 py-2 text-sm ring-1 transition ${filters.brand===b ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50"}`}>
-                {b || "Hammasi"}
-              </button>
-            ))}
-          </div>
-        </section>
+
 
         {/* Grid */}
+        <section id="phones">
         {loading ? (
           <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {[1,2,3,4,5,6].map((i) => <div key={i} className="h-[260px] sm:h-[340px] animate-pulse rounded-3xl bg-white ring-1 ring-black/5" />)}
           </div>
         ) : items.length === 0 ? (
           <div className="mt-5 rounded-3xl bg-white p-10 text-center shadow-sm ring-1 ring-black/5">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-2xl">📱</div>
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500"><IconPhone className="w-7 h-7"/></div>
             <h3 className="mt-4 text-lg font-semibold">Mos e'lon topilmadi</h3>
             <p className="mt-2 text-sm text-slate-500">Filtrlarni kamaytiring yoki boshqa model yozing.</p>
             <button onClick={resetFilters} className="mt-5 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white">Filtrlarni tozalash</button>
@@ -372,9 +363,10 @@ export default function HomePage() {
             ))}
           </div>
         )}
+        </section>
 
         {/* Shops */}
-        <section className="mt-12">
+        <section className="mt-12" id="shops">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <div className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800 ring-1 ring-amber-200">★ Premium do'konlar vitrinasi</div>
@@ -405,8 +397,8 @@ export default function HomePage() {
                   <div className="p-4">
                     <p className="text-sm text-slate-600 line-clamp-2 min-h-[40px]">{shop.description || "Telefonlar va aksessuarlar sotiladi."}</p>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700">📍 {shop.floor ? `${shop.floor}-qavat` : "Qavat"} • {shop.shop_number}-do'kon</span>
-                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700">📱 {shop.active_listings || 0} ta e'lon</span>
+                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700">{shop.floor ? `${shop.floor}-qavat` : "Qavat"} • {shop.shop_number}-do'kon</span>
+                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700">{shop.active_listings || 0} ta e'lon</span>
                       {shop.rating_avg ? <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-800">★ {shop.rating_avg}</span> : null}
                     </div>
                     <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-sm gap-3">
@@ -629,7 +621,7 @@ function ProductCard({ phone: p }: { phone: Phone }) {
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200">
             <div className="text-center">
-              <div className="text-5xl">📱</div>
+              <div className="mx-auto text-slate-400 flex justify-center"><IconPhone className="w-12 h-12"/></div>
               <div className="mt-2 text-xs font-medium text-slate-500">{p.brand}</div>
             </div>
           </div>
@@ -822,7 +814,7 @@ function ShopSheet({ shop, phones, loading, onClose, onOpenPhone }: { shop: Shop
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    {shop.is_verified && <span className="rounded-full bg-emerald-400/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-100 ring-1 ring-emerald-300/30">✓ Tasdiqlangan do'kon</span>}
+                    {shop.is_verified && <span className="rounded-full bg-emerald-400/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-100 ring-1 ring-emerald-300/30">Tasdiqlangan do'kon</span>}
                     {shop.subscription_tier === "PRO" && <span className="rounded-full bg-amber-400/20 px-2.5 py-1 text-[11px] font-semibold text-amber-100 ring-1 ring-amber-300/30">PREMIUM</span>}
                     {shop.subscription_tier === "START" && <span className="rounded-full bg-sky-400/20 px-2.5 py-1 text-[11px] font-semibold text-sky-100 ring-1 ring-sky-300/30">START</span>}
                   </div>
