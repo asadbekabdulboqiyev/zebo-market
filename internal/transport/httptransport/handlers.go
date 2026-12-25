@@ -91,9 +91,8 @@ func (s *Server) Router() http.Handler {
 		r.Post("/payments/click/prepare", s.handleClickPrepare)
 		r.Post("/payments/click/complete", s.handleClickComplete)
 
-		// Admin (protected by Telegram initData + admin list)
+		// Admin (protected by admin code / Telegram admin)
 		r.Group(func(r chi.Router) {
-			r.Use(WebAppAuth(s.BotToken, s.InitDataMax))
 			r.Get("/admin/stats", s.handleAdminStats)
 			r.Get("/admin/reports", s.handleAdminReports)
 			r.Post("/admin/reports/{id}/status", s.handleAdminReportStatus)
