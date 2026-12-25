@@ -444,8 +444,8 @@ export default function HomePage() {
       {/* Mobile bottom bar */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-white/95 backdrop-blur sm:hidden">
         <div className="mx-auto grid max-w-7xl grid-cols-3 gap-2 px-3 py-2 pb-[calc(env(safe-area-inset-bottom)+8px)]">
-          <a href="#phones" className="rounded-xl bg-slate-100 px-3 py-3 text-xs font-medium text-slate-800 flex items-center justify-center gap-1.5"><IconPhone className="w-4 h-4"/>Telefonlar</a>
-          <a href="#shops" className="rounded-xl bg-slate-100 px-3 py-3 text-xs font-medium text-slate-800 flex items-center justify-center gap-1.5"><IconStore className="w-4 h-4"/>Do'konlar</a>
+          <button onClick={()=>document.getElementById('phones')?.scrollIntoView({behavior:'smooth', block:'start'})} className="rounded-xl bg-slate-100 px-3 py-3 text-xs font-medium text-slate-800 flex items-center justify-center gap-1.5"><IconPhone className="w-4 h-4"/>Telefonlar</button>
+          <button onClick={()=>document.getElementById('shops')?.scrollIntoView({behavior:'smooth', block:'start'})} className="rounded-xl bg-slate-100 px-3 py-3 text-xs font-medium text-slate-800 flex items-center justify-center gap-1.5"><IconStore className="w-4 h-4"/>Do'konlar</button>
           <button onClick={openAddPanel} className="rounded-xl bg-slate-900 px-3 py-3 text-xs font-medium text-white flex items-center justify-center gap-1.5"><IconPlus className="w-4 h-4"/>E'lon</button>
         </div>
       </div>
