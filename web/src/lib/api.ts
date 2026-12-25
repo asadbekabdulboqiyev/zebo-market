@@ -99,6 +99,14 @@ export async function updateMyPhonePrice(id:number, price_usd:number) {
   return authApiFetch<any>(`/me/shop/phones/${id}/price`, {method:'POST', body: JSON.stringify({price_usd})});
 }
 
+export async function updateMyPhone(id:number, payload:any) {
+  return authApiFetch<any>(`/me/shop/phones/${id}`, {method:'POST', body: JSON.stringify(payload)});
+}
+
+export async function updateMyShopProfile(payload:any) {
+  return authApiFetch<any>(`/me/shop/profile`, {method:'POST', body: JSON.stringify(payload)});
+}
+
 export function tgContactLink(phone: Phone): string {
   if (phone.owner_tg_username) return `https://t.me/${phone.owner_tg_username}`;
   return `tg://user?id=${phone.owner_tg_id}`;

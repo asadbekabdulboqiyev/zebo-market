@@ -334,6 +334,14 @@ func (r *Repo) MarkPhoneSold(ctx context.Context, phoneID, shopID int64) error {
 	return nil
 }
 
+func (r *Repo) UpdatePhoneByOwner(ctx context.Context, phoneID, shopID int64, brand, model string, storageGB, ramGB, battery *int, condition string, hasBox bool, imei *bool, priceUSD float64, rate float64) error {
+	var uzs *float64
+	if priceUSD > 0 { v := priceUSD * rate; uzs = &v }
+	_, err := r.Pool.Exec(ctx, `UPDATE phones SET brand=$3, model=$4, model_canonical=lower($4), storage_gb=$5, ram_gb=$6, battery_health=$7, condition=$8, has_box_docs=$9, imei_registered=$10, price_usd=$11, price_uzs=$12, exchange_rate_used=$13, updated_at=NOW() WHERE id=$1 AND shop_id=$2`,
+		phoneID, shopID, brand, model, storageGB, ramGB, battery, condition, hasBox, imei, priceUSD, uzs, rate)
+	return err
+}
+
 func (r *Repo) UpdatePhonePrice(ctx context.Context, phoneID, shopID int64, priceUSD, priceUZS, rate float64) error {
 	var usd, uzs *float64
 	if priceUSD > 0 {

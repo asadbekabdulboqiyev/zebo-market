@@ -72,7 +72,9 @@ func (s *Server) Router() http.Handler {
 			r.Get("/me", s.handleMe)
 			r.Get("/me/shop", s.handleMyShop)
 			r.Get("/me/shop/orders", s.handleMyShopOrders)
+			r.Post("/me/shop/profile", s.handleUpdateMyShopProfile)
 			r.Post("/me/shop/phones", s.handleCreateMyPhone)
+			r.Post("/me/shop/phones/{id}", s.handleUpdateMyPhone)
 			r.Post("/me/shop/phones/{id}/sold", s.handleMyPhoneSold)
 			r.Post("/me/shop/phones/{id}/price", s.handleMyPhonePrice)
 			r.Delete("/me/shop/phones/{id}", s.handleMyPhoneDelete)
@@ -482,6 +484,42 @@ func (s *Server) handleMyPhoneSold(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err := s.Repo.MarkPhoneSold(r.Context(), id, shop.ID); err != nil { httpError(w, 500, err.Error()); return }
 	writeJSON(w, 200, map[string]any{"ok":true})
+}
+
+func (s *Server) handleUpdateMyShopProfile(w http.ResponseWriter, r *http.Request) {
+	initData := InitDataFromContext(r.Context())
+	if initData == nil || initData.User.ID == 0 { httpError(w, 401, "unauthorized"); return }
+	u, err := s.Repo.UpsertUser(r.Context(), initData.User.ID, initData.User.Username, initData.User.FirstName, initData.User.LastName, initData.User.LanguageCode)
+	if err != nil { httpError(w, 500, err.Error()); return }
+	shop, err := s.Repo.GetShopByOwner(r.Context(), u.ID)
+	if err != nil || shop == nil { httpError(w, 403, "shop_not_found"); return }
+	if shop.IsBlocked { httpError(w, 403, "shop_blocked"); return }
+	var body struct { ShopName, PhoneNumber, Description, WorkingHours, MapURL string }
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil { httpError(w,400,"bad json"); return }
+	if strings.TrimSpace(body.ShopName)=="" { body.ShopName = shop.ShopName }
+	if err := s.Repo.UpdateShopProfile(r.Context(), shop.ID, body.ShopName, body.PhoneNumber, body.Description, body.WorkingHours, body.MapURL); err != nil { httpError(w,500,err.Error()); return }
+	writeJSON(w,200,map[string]any{"ok":true})
+}
+
+func (s *Server) handleUpdateMyPhone(w http.ResponseWriter, r *http.Request) {
+	initData := InitDataFromContext(r.Context())
+	if initData == nil || initData.User.ID == 0 { httpError(w, 401, "unauthorized"); return }
+	u, err := s.Repo.UpsertUser(r.Context(), initData.User.ID, initData.User.Username, initData.User.FirstName, initData.User.LastName, initData.User.LanguageCode)
+	if err != nil { httpError(w, 500, err.Error()); return }
+	shop, err := s.Repo.GetShopByOwner(r.Context(), u.ID)
+	if err != nil || shop == nil { httpError(w, 403, "shop_not_found"); return }
+	if shop.IsBlocked { httpError(w, 403, "shop_blocked"); return }
+	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	var body struct {
+		Brand string `json:"brand"`; Model string `json:"model"`; StorageGB *int `json:"storage_gb"`; RamGB *int `json:"ram_gb"`; Battery *int `json:"battery_health"`
+		Condition string `json:"condition"`; HasBox bool `json:"has_box_docs"`; IMEI *bool `json:"imei_registered"`; PriceUSD float64 `json:"price_usd"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil { httpError(w,400,"bad json"); return }
+	if body.Brand=="" || body.Model=="" || body.PriceUSD<=0 { httpError(w,400,"brand,model,price_usd required"); return }
+	cond := strings.ToUpper(strings.TrimSpace(body.Condition)); if cond!="NEW" { cond="USED" }
+	rate := 12600.0
+	if err := s.Repo.UpdatePhoneByOwner(r.Context(), id, shop.ID, body.Brand, body.Model, body.StorageGB, body.RamGB, body.Battery, cond, body.HasBox, body.IMEI, body.PriceUSD, rate); err != nil { httpError(w,500,err.Error()); return }
+	writeJSON(w,200,map[string]any{"ok":true})
 }
 
 func (s *Server) handleMyPhonePrice(w http.ResponseWriter, r *http.Request) {

@@ -45,6 +45,11 @@ func (r *Repo) SetShopOwner(ctx context.Context, shopID int64, ownerTelegramID i
 	return err
 }
 
+func (r *Repo) UpdateShopProfile(ctx context.Context, shopID int64, name, phone, desc, hours, mapURL string) error {
+	_, err := r.Pool.Exec(ctx, `UPDATE shops SET shop_name=$2, phone_number=$3, description=$4, working_hours=$5, map_url=$6, updated_at=now() WHERE id=$1`, shopID, name, phone, desc, hours, mapURL)
+	return err
+}
+
 func (r *Repo) UpdateShopField(ctx context.Context, shopID int64, field string, value string) error {
 	allowed := map[string]bool{"shop_name":true,"description":true,"phone_number":true,"map_url":true,"working_hours":true,"cover_url":true}
 	if !allowed[field] { return fmt.Errorf("not allowed") }
