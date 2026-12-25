@@ -34,7 +34,7 @@ type Config struct {
 func Load() *Config {
 	cfg := &Config{
 		AppEnv:      getEnv("APP_ENV", "development"),
-		HTTPAddr:    getEnv("HTTP_ADDR", ":8080"),
+		HTTPAddr:    func() string { if v:=os.Getenv("HTTP_ADDR"); v!="" { return v }; if p:=os.Getenv("PORT"); p!="" { return ":"+p }; return ":8080" }(),
 		BaseURL:     getEnv("BASE_URL", "http://localhost:8080"),
 		BotToken:    getEnv("BOT_TOKEN", ""),
 		BotUsername: getEnv("BOT_USERNAME", "zebo_market_bot"),
