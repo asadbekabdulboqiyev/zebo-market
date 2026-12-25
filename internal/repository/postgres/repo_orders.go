@@ -15,11 +15,12 @@ type Order struct {
 	CreatedAt string `json:"created_at"`
 }
 
-func (r *Repo) CreateOrder(ctx context.Context, phoneID int64, buyerUserID *int64, buyerName, buyerPhone string, buyerTgID int64, note string) (*Order, error) {
+func (r *Repo) CreateOrder(ctx context.Context, phoneID int64, buyerUserID *int64, buyerName, buyerPhone string, buyerTgID int64, note, deliveryType string) (*Order, error) {
+	if deliveryType == "" { deliveryType = "pickup" }
 	var o Order
-	err := r.Pool.QueryRow(ctx, `INSERT INTO orders (phone_id, shop_id, buyer_user_id, buyer_name, buyer_phone, buyer_tg_id, note)
-		SELECT p.id, p.shop_id, $2,$3,$4,$5,$6 FROM phones p WHERE p.id=$1 AND p.status='ACTIVE'
-		RETURNING id, phone_id, shop_id, buyer_user_id, coalesce(buyer_name,''), coalesce(buyer_phone,''), coalesce(buyer_tg_id,0), coalesce(note,''), status, created_at::text`, phoneID, buyerUserID, buyerName, buyerPhone, buyerTgID, note).
+	err := r.Pool.QueryRow(ctx, `INSERT INTO orders (phone_id, shop_id, buyer_user_id, buyer_name, buyer_phone, buyer_tg_id, note, delivery_type)
+		SELECT p.id, p.shop_id, $2,$3,$4,$5,$6,$7 FROM phones p WHERE p.id=$1 AND p.status='ACTIVE'
+		RETURNING id, phone_id, shop_id, buyer_user_id, coalesce(buyer_name,''), coalesce(buyer_phone,''), coalesce(buyer_tg_id,0), coalesce(note,''), status, created_at::text`, phoneID, buyerUserID, buyerName, buyerPhone, buyerTgID, note, deliveryType).
 		Scan(&o.ID,&o.PhoneID,&o.ShopID,&o.BuyerUserID,&o.BuyerName,&o.BuyerPhone,&o.BuyerTgID,&o.Note,&o.Status,&o.CreatedAt)
 	if err != nil { return nil, err }
 	return &o, nil

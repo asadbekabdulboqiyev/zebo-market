@@ -679,6 +679,7 @@ function DetailSheet({ phone: p, onClose }: { phone: Phone; onClose: () => void 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [note, setNote] = useState("");
+  const [deliveryType, setDeliveryType] = useState("pickup");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -686,8 +687,8 @@ function DetailSheet({ phone: p, onClose }: { phone: Phone; onClose: () => void 
     e.preventDefault();
     setBusy(true); setMsg("");
     try {
-      await createOrder({phone_id: p.id, name, phone, note});
-      setMsg("✅ So'rov yuborildi! Sotuvchi siz bilan bog'lanadi.");
+      await createOrder({phone_id: p.id, name, phone, note, delivery_type: deliveryType});
+      setMsg("So'rov yuborildi. Sotuvchi siz bilan bog'lanadi.");
       setShowOrder(false); setName(""); setPhone(""); setNote("");
     } catch(err:any) {
       setMsg("Xatolik: " + (err?.message || "yuborilmadi"));
@@ -774,6 +775,10 @@ function DetailSheet({ phone: p, onClose }: { phone: Phone; onClose: () => void 
                 <input value={name} onChange={e=>setName(e.target.value)} placeholder="Ismingiz" className="w-full rounded-xl border px-3 py-2.5 text-sm" />
                 <input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Telefon raqamingiz" className="w-full rounded-xl border px-3 py-2.5 text-sm" />
                 <input value={note} onChange={e=>setNote(e.target.value)} placeholder="Izoh (ixtiyoriy)" className="w-full rounded-xl border px-3 py-2.5 text-sm" />
+                <select value={deliveryType} onChange={e=>setDeliveryType(e.target.value)} className="w-full rounded-xl border px-3 py-2.5 text-sm">
+                  <option value="pickup">O'zim olib ketaman</option>
+                  <option value="delivery">Yetkazib berish</option>
+                </select>
                 <button disabled={busy} type="submit" className="w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white disabled:opacity-60">{busy?"Yuborilmoqda...":"Yuborish"}</button>
               </form>
             )}

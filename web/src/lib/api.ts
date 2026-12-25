@@ -84,7 +84,7 @@ export function tgImageUrl(fileId?: string): string {
   return `${getApiBase()}/tg/file/${encodeURIComponent(fileId)}`;
 }
 
-export async function createOrder(payload: {phone_id:number; name:string; phone:string; note?:string}) {
+export async function createOrder(payload: {phone_id:number; name:string; phone:string; note?:string; delivery_type?:string}) {
   const initData = getInitData();
   const res = await fetch(`${getApiBase()}/orders`, {method:'POST', headers:{'Content-Type':'application/json', ...(initData?{'Authorization':`tma ${initData}`}:{})}, body: JSON.stringify(payload)});
   if(!res.ok) throw new Error(await res.text());

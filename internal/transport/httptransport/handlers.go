@@ -41,10 +41,10 @@ func (s *Server) Router() http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID, middleware.RealIP, middleware.Recoverer, middleware.Timeout(30*time.Second))
 	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins:   []string{"https://*", "http://localhost:*"},
+		AllowedOrigins:   []string{"https://zebo-market.pages.dev", "https://*.zebo-market.pages.dev", "https://*.onrender.com", "http://localhost:*"},
 		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-Requested-With"},
-		AllowCredentials: true,
+		AllowCredentials: false,
 		MaxAge:           300,
 	}))
 
@@ -349,6 +349,7 @@ func (s *Server) handleCreateOrder(w http.ResponseWriter, r *http.Request) {
 		Name string `json:"name"`
 		Phone string `json:"phone"`
 		Note string `json:"note"`
+		DeliveryType string `json:"delivery_type"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil { httpError(w,400,"bad json"); return }
 	if body.PhoneID == 0 || (strings.TrimSpace(body.Name)=="" && strings.TrimSpace(body.Phone)=="") { httpError(w,400,"phone_id and name/phone required"); return }
@@ -358,14 +359,16 @@ func (s *Server) handleCreateOrder(w http.ResponseWriter, r *http.Request) {
 		u, err := s.Repo.UpsertUser(r.Context(), initData.User.ID, initData.User.Username, initData.User.FirstName, initData.User.LastName, initData.User.LanguageCode)
 		if err == nil && u != nil { buyerUserID = &u.ID; tgID = initData.User.ID; if body.Name=="" { body.Name = strings.TrimSpace(u.FirstName+" "+u.LastName) } }
 	}
-	o, err := s.Repo.CreateOrder(r.Context(), body.PhoneID, buyerUserID, strings.TrimSpace(body.Name), strings.TrimSpace(body.Phone), tgID, strings.TrimSpace(body.Note))
+	o, err := s.Repo.CreateOrder(r.Context(), body.PhoneID, buyerUserID, strings.TrimSpace(body.Name), strings.TrimSpace(body.Phone), tgID, strings.TrimSpace(body.Note), strings.TrimSpace(body.DeliveryType))
 	if err != nil { httpError(w, 400, err.Error()); return }
 	// notify shop owner (best effort)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second); defer cancel()
 		oc, err := s.Repo.GetOrderContext(ctx, o.ID)
 		if err != nil || oc == nil || oc.OwnerTgID == 0 { return }
-		msg := fmt.Sprintf("🛒 <b>Yangi buyurtma/bron!</b>\n\n📱 %s %s\n👤 %s\n📞 %s\n📝 %s\n\nBuyurtma #%d", oc.Brand, oc.Model, o.BuyerName, o.BuyerPhone, o.Note, o.ID)
+		delivery := body.DeliveryType
+		if delivery == "" { delivery = "pickup" }
+		msg := fmt.Sprintf("Yangi buyurtma/bron!\n\nMahsulot: %s %s\nMijoz: %s\nTelefon: %s\nIzoh: %s\nYetkazish: %s\n\nBuyurtma #%d", oc.Brand, oc.Model, o.BuyerName, o.BuyerPhone, o.Note, delivery, o.ID)
 		payload := map[string]any{
 			"chat_id": oc.OwnerTgID,
 			"text": msg,
