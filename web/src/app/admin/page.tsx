@@ -2,9 +2,10 @@
 import { useEffect, useState } from "react";
 import { getApiBase, getInitData } from "@/lib/api";
 
-async function adminFetch(path: string, opts: RequestInit = {}) {
+async function adminFetch(path: string, opts: RequestInit = {}, code?: string) {
   const initData = getInitData();
-  const res = await fetch(`${getApiBase()}${path}`, { ...opts, headers: { "Content-Type":"application/json", ...(opts.headers||{}), ...(initData?{Authorization:`tma ${initData}`}:{}) } });
+  const adminCode = code ?? (typeof window !== 'undefined' ? localStorage.getItem('zebo_admin_code') || '' : '');
+  const res = await fetch(`${getApiBase()}${path}`, { ...opts, headers: { "Content-Type":"application/json", ...(opts.headers||{}), ...(initData?{Authorization:`tma ${initData}`}:{}) , ...(adminCode?{"X-Admin-Code":adminCode}:{}) } });
   if (!res.ok) throw new Error(await res.text());
   return res.json();
 }
@@ -14,19 +15,47 @@ export default function AdminPage() {
   const [reports, setReports] = useState<any[]>([]);
   const [audit, setAudit] = useState<any[]>([]);
   const [err, setErr] = useState("");
+  const [code, setCode] = useState("");
+  const [authed, setAuthed] = useState(false);
 
-  async function load() {
+  async function load(useCode?: string) {
     try {
       setErr("");
-      const [s, r, a] = await Promise.all([adminFetch('/admin/stats'), adminFetch('/admin/reports'), adminFetch('/admin/audit')]);
+      const [s, r, a] = await Promise.all([adminFetch('/admin/stats', {}, useCode), adminFetch('/admin/reports', {}, useCode), adminFetch('/admin/audit', {}, useCode)]);
       setStats(s); setReports(r.items||[]); setAudit(a.items||[]);
-    } catch(e:any) { setErr(e.message || 'Xatolik (admin Telegram Mini App orqali kiring)'); }
+      setAuthed(true);
+    } catch(e:any) {
+      setAuthed(false);
+      setErr(e.message?.includes('forbidden') ? 'Admin kod kiriting' : (e.message || 'Xatolik'));
+    }
   }
-  useEffect(()=>{ load(); }, []);
+
+  useEffect(()=>{ const c = localStorage.getItem('zebo_admin_code') || ''; setCode(c); load(c); }, []);
+
+  async function submitCode(e:any) {
+    e.preventDefault();
+    localStorage.setItem('zebo_admin_code', code.trim());
+    await load(code.trim());
+  }
 
   async function setReportStatus(id:number, status:string) {
-    await adminFetch(`/admin/reports/${id}/status`, {method:'POST', body: JSON.stringify({status})});
-    load();
+    await adminFetch(`/admin/reports/${id}/status`, {method:'POST', body: JSON.stringify({status})}, code);
+    load(code);
+  }
+
+  if (!authed) {
+    return (
+      <main className="min-h-screen bg-[#F6F7FB] p-6 text-slate-900 flex items-center justify-center">
+        <form onSubmit={submitCode} className="w-full max-w-sm rounded-3xl bg-white p-6 ring-1 ring-black/5 shadow-sm">
+          <h1 className="text-xl font-bold">Admin kirish</h1>
+          <p className="mt-2 text-sm text-slate-500">Davom etish uchun admin kodni kiriting.</p>
+          <input value={code} onChange={e=>setCode(e.target.value)} type="password" placeholder="Admin kod" className="mt-4 w-full rounded-xl border px-3 py-3 text-sm" />
+          {err && <div className="mt-3 text-sm text-rose-600">{err}</div>}
+          <button type="submit" className="mt-4 w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white">Kirish</button>
+          <a href="/" className="mt-3 block text-center text-sm text-slate-500">Bosh sahifa</a>
+        </form>
+      </main>
+    );
   }
 
   return (
@@ -37,9 +66,11 @@ export default function AdminPage() {
             <h1 className="text-2xl font-bold">Zebo Admin</h1>
             <p className="text-sm text-slate-500">Stats, shikoyatlar, audit</p>
           </div>
-          <a href="/" className="rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-black/5">Bosh sahifa</a>
+          <div className="flex gap-2">
+            <button onClick={()=>{ localStorage.removeItem('zebo_admin_code'); setAuthed(false); setCode(''); }} className="rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-black/5">Chiqish</button>
+            <a href="/" className="rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-black/5">Bosh sahifa</a>
+          </div>
         </div>
-        {err && <div className="mt-4 rounded-2xl bg-rose-50 p-4 text-sm text-rose-700">{err}</div>}
 
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {stats ? Object.entries(stats).slice(0,8).map(([k,v])=> (
@@ -48,7 +79,7 @@ export default function AdminPage() {
         </div>
 
         <section className="mt-6 rounded-3xl bg-white p-5 ring-1 ring-black/5">
-          <div className="flex items-center justify-between"><h2 className="font-semibold">Shikoyatlar</h2><button onClick={load} className="text-sm text-slate-500">Yangilash</button></div>
+          <div className="flex items-center justify-between"><h2 className="font-semibold">Shikoyatlar</h2><button onClick={()=>load(code)} className="text-sm text-slate-500">Yangilash</button></div>
           <div className="mt-4 space-y-3">
             {reports.map((r:any)=>(
               <div key={r.id} className="rounded-2xl border p-3 text-sm">

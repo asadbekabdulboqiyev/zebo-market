@@ -1,6 +1,7 @@
 package httptransport
 
 import (
+	"os"
 	"io"
 	"context"
 	"encoding/json"
@@ -43,7 +44,7 @@ func (s *Server) Router() http.Handler {
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   []string{"https://zebo-market.pages.dev", "https://*.zebo-market.pages.dev", "https://*.onrender.com", "http://localhost:*"},
 		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-Requested-With"},
+		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-Requested-With", "X-Admin-Code"},
 		AllowCredentials: false,
 		MaxAge:           300,
 	}))
@@ -305,9 +306,16 @@ func (s *Server) handleCreateRequest(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 201, map[string]any{"id": reqID, "status": "OPEN"})
 }
 
-func (s *Server) handleAdminStats(w http.ResponseWriter, r *http.Request) {
+func (s *Server) adminAllowed(r *http.Request) bool {
+	code := os.Getenv("ADMIN_PANEL_CODE")
+	if code == "" { code = "zebo2026" }
+	if r.Header.Get("X-Admin-Code") == code { return true }
 	initData := InitDataFromContext(r.Context())
-	if initData == nil || !s.Admins[initData.User.ID] {
+	return initData != nil && s.Admins[initData.User.ID]
+}
+
+func (s *Server) handleAdminStats(w http.ResponseWriter, r *http.Request) {
+	if !s.adminAllowed(r) {
 		httpError(w, 403, "forbidden")
 		return
 	}
@@ -320,31 +328,30 @@ func (s *Server) handleAdminStats(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleAdminReports(w http.ResponseWriter, r *http.Request) {
-	initData := InitDataFromContext(r.Context())
-	if initData == nil || !s.Admins[initData.User.ID] { httpError(w, 403, "forbidden"); return }
+	if !s.adminAllowed(r) { httpError(w, 403, "forbidden"); return }
 	items, err := s.Repo.ListReports(r.Context(), 100)
 	if err != nil { httpError(w, 500, err.Error()); return }
 	writeJSON(w, 200, map[string]any{"items": items})
 }
 
 func (s *Server) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
-	initData := InitDataFromContext(r.Context())
-	if initData == nil || !s.Admins[initData.User.ID] { httpError(w, 403, "forbidden"); return }
+	if !s.adminAllowed(r) { httpError(w, 403, "forbidden"); return }
 	items, err := s.Repo.ListAudit(r.Context(), 200)
 	if err != nil { httpError(w,500,err.Error()); return }
 	writeJSON(w,200,map[string]any{"items":items})
 }
 
 func (s *Server) handleAdminReportStatus(w http.ResponseWriter, r *http.Request) {
-	initData := InitDataFromContext(r.Context())
-	if initData == nil || !s.Admins[initData.User.ID] { httpError(w, 403, "forbidden"); return }
+	if !s.adminAllowed(r) { httpError(w, 403, "forbidden"); return }
 	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	var body struct { Status string `json:"status"` }
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil { httpError(w,400,"bad json"); return }
 	status := strings.ToUpper(strings.TrimSpace(body.Status))
 	if status == "" { status = "REVIEWED" }
 	if err := s.Repo.UpdateReportStatus(r.Context(), id, status); err != nil { httpError(w,500,err.Error()); return }
-	s.Repo.AddAudit(r.Context(), initData.User.ID, "report_status", "report", id, map[string]any{"status":status})
+	var actor int64
+	if initData := InitDataFromContext(r.Context()); initData != nil { actor = initData.User.ID }
+	s.Repo.AddAudit(r.Context(), actor, "report_status", "report", id, map[string]any{"status":status})
 	writeJSON(w,200,map[string]any{"ok":true})
 }
 
