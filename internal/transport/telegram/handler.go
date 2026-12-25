@@ -79,30 +79,57 @@ func (h *Handler) handleMessage(ctx context.Context, m *Message) {
 	switch {
 	case text == "/start" || strings.HasPrefix(text, "/start "):
 		h.handleStart(ctx, m)
+	case text == "/admin" || text == "/helpadmin":
+		h.handleAdminHelp(ctx, m)
 	case text == "/stats":
 		h.handleStats(ctx, m)
+	case strings.HasPrefix(text, "/shops"):
+		h.handleAdminShops(ctx, m)
+	case strings.HasPrefix(text, "/addshop"):
+		h.handleAdminAddShop(ctx, m)
+	case strings.HasPrefix(text, "/setowner"):
+		h.handleAdminSetOwner(ctx, m)
+	case strings.HasPrefix(text, "/rename "):
+		h.handleAdminShopField(ctx, m, "name")
+	case strings.HasPrefix(text, "/setdesc "):
+		h.handleAdminShopField(ctx, m, "description")
+	case strings.HasPrefix(text, "/sethours "):
+		h.handleAdminShopField(ctx, m, "working_hours")
+	case strings.HasPrefix(text, "/setmap "):
+		h.handleAdminShopField(ctx, m, "map_url")
+	case strings.HasPrefix(text, "/setphone "):
+		h.handleAdminShopField(ctx, m, "phone_number")
+	case strings.HasPrefix(text, "/delphone "):
+		h.handleAdminDeletePhone(ctx, m)
+	case strings.HasPrefix(text, "/vip "):
+		h.handleAdminVIP(ctx, m)
+	case strings.HasPrefix(text, "/sold "):
+		h.handleAdminSold(ctx, m)
+	case strings.HasPrefix(text, "/price "):
+		h.handleAdminPrice(ctx, m)
+	case strings.HasPrefix(text, "/extend "):
+		h.handleAdminExtend(ctx, m)
+	case strings.HasPrefix(text, "/shop "):
+		h.handleAdminShopDetail(ctx, m)
+	case text == "/phones":
+		h.handleAdminRecentPhones(ctx, m)
 	case text == "📦 Mening telefonlarim" || text == "/myphones":
 		h.handleMyPhones(ctx, m)
 	case text == "🔍 Telefon qidirish":
 		h.sendSearchButton(ctx, m.Chat.ID)
 	case strings.HasPrefix(text, "/sold_"):
-		// fallback command
 		idStr := strings.TrimPrefix(text, "/sold_")
 		id, _ := strconv.ParseInt(idStr, 10, 64)
 		h.markSold(ctx, m.Chat.ID, tgID, id)
 	default:
-		// If message looks like a buyer request
 		lower := strings.ToLower(text)
 		if strings.HasPrefix(lower, "kerak") || strings.Contains(lower, " kerak") {
 			h.handleBuyerRequestText(ctx, m)
 			return
 		}
-
-		// Seller/admin quick-post: if user owns a shop and message looks like a phone listing, auto-create it.
 		if h.tryCreateListingFromMessage(ctx, m) {
 			return
 		}
-
 		h.sendMainMenu(ctx, m.Chat.ID)
 	}
 }
@@ -564,4 +591,167 @@ func storageStr(p *int) string {
 		return ""
 	}
 	return fmt.Sprintf("%dGB", *p)
+}
+
+func (h *Handler) adminOnly(m *Message) bool {
+	if m.From == nil || !h.Admins[m.From.ID] {
+		_ = h.Bot.SendMessage(context.Background(), m.Chat.ID, "Ruxsat yo'q. Faqat admin.", nil)
+		return false
+	}
+	return true
+}
+
+func (h *Handler) handleAdminHelp(ctx context.Context, m *Message) {
+	if !h.adminOnly(m) { return }
+	msg := "🛠 <b>Admin komandalar</b>\n\n" +
+		"/stats — statistika\n" +
+		"/shops — do'konlar ro'yxati\n" +
+		"/shop <id> — do'kon ma'lumoti + telefonlar\n" +
+		"/addshop <mall_id>|<raqam>|<nom>|<tel>|<owner_tg_id> — yangi do'kon\n" +
+		"/setowner <shop_id> <telegram_id> — do'kon egasi\n" +
+		"/rename <shop_id> <nom>\n" +
+		"/setdesc <shop_id> <tavsif>\n" +
+		"/sethours <shop_id> <09:00-21:00>\n" +
+		"/setmap <shop_id> <https://...>\n" +
+		"/setphone <shop_id> <+998...>\n" +
+		"/extend <shop_id> <kun> — obuna uzaytirish\n" +
+		"/phones — oxirgi telefonlar\n" +
+		"/sold <phone_id> — sotildi\n" +
+		"/delphone <phone_id> — o'chirish\n" +
+		"/vip <phone_id> <kun> — VIP qilish\n" +
+		"/price <phone_id> <usd> — narx o'zgartirish\n\n" +
+		"E'lon qo'shish: do'kon egasi botga shunchaki telefon matnini yuboradi (masalan: iPhone 15 Pro 256GB 1100$)."
+	_ = h.Bot.SendMessage(ctx, m.Chat.ID, msg, nil)
+}
+
+func (h *Handler) handleAdminShops(ctx context.Context, m *Message) {
+	if !h.adminOnly(m) { return }
+	shops, err := h.Repo.ListAllShops(ctx)
+	if err != nil { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Xatolik: "+err.Error(), nil); return }
+	var b strings.Builder
+	b.WriteString("🏪 <b>Do'konlar</b>\n\n")
+	for _, s := range shops {
+		b.WriteString(fmt.Sprintf("#%d %s (mall:%d, №%s) 📱%d %s\n", s.ID, s.ShopName, s.MallID, s.ShopNumber, s.ActiveListings, s.PhoneNumber))
+	}
+	if len(shops) == 0 { b.WriteString("Do'konlar yo'q") }
+	_ = h.Bot.SendMessage(ctx, m.Chat.ID, b.String(), nil)
+}
+
+func (h *Handler) handleAdminAddShop(ctx context.Context, m *Message) {
+	if !h.adminOnly(m) { return }
+	// /addshop mall_id|shop_number|name|phone|owner_tg_id
+	raw := strings.TrimSpace(strings.TrimPrefix(m.Text, "/addshop"))
+	parts := strings.Split(raw, "|")
+	if len(parts) < 4 {
+		_ = h.Bot.SendMessage(ctx, m.Chat.ID, "Format: /addshop mall_id|shop_number|nom|telefon|owner_tg_id\nMisol: /addshop 1|15|Ali Telefon|+998901234567|123456789", nil)
+		return
+	}
+	mallID, _ := strconv.ParseInt(strings.TrimSpace(parts[0]), 10, 64)
+	shopNo := strings.TrimSpace(parts[1])
+	name := strings.TrimSpace(parts[2])
+	phone := strings.TrimSpace(parts[3])
+	var owner int64
+	if len(parts) >= 5 { owner, _ = strconv.ParseInt(strings.TrimSpace(parts[4]), 10, 64) }
+	if mallID == 0 || shopNo == "" || name == "" { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "mall_id, shop_number, nom kerak", nil); return }
+	s, err := h.Repo.CreateShop(ctx, mallID, shopNo, name, phone, owner)
+	if err != nil { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Xatolik: "+err.Error(), nil); return }
+	_ = h.Bot.SendMessage(ctx, m.Chat.ID, fmt.Sprintf("✅ Do'kon yaratildi: #%d %s (№%s)", s.ID, s.ShopName, s.ShopNumber), nil)
+}
+
+func (h *Handler) handleAdminSetOwner(ctx context.Context, m *Message) {
+	if !h.adminOnly(m) { return }
+	parts := strings.Fields(m.Text)
+	if len(parts) != 3 { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Format: /setowner <shop_id> <telegram_id>", nil); return }
+	shopID, _ := strconv.ParseInt(parts[1], 10, 64)
+	tg, _ := strconv.ParseInt(parts[2], 10, 64)
+	if err := h.Repo.SetShopOwner(ctx, shopID, tg); err != nil { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Xatolik: "+err.Error(), nil); return }
+	_ = h.Bot.SendMessage(ctx, m.Chat.ID, "✅ Owner yangilandi", nil)
+}
+
+func (h *Handler) handleAdminShopField(ctx context.Context, m *Message, field string) {
+	if !h.adminOnly(m) { return }
+	parts := strings.SplitN(strings.TrimSpace(m.Text), " ", 3)
+	if len(parts) < 3 { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Format: /cmd <shop_id> <qiymat>", nil); return }
+	shopID, _ := strconv.ParseInt(parts[1], 10, 64)
+	val := strings.TrimSpace(parts[2])
+	fieldMap := map[string]string{"name":"shop_name","description":"description","phone_number":"phone_number","map_url":"map_url","working_hours":"working_hours","cover_url":"cover_url"}
+	col := fieldMap[field]; if col == "" { col = field }
+	if err := h.Repo.UpdateShopField(ctx, shopID, col, val); err != nil { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Xatolik: "+err.Error(), nil); return }
+	_ = h.Bot.SendMessage(ctx, m.Chat.ID, "✅ Yangilandi", nil)
+}
+
+func (h *Handler) handleAdminDeletePhone(ctx context.Context, m *Message) {
+	if !h.adminOnly(m) { return }
+	parts := strings.Fields(m.Text)
+	if len(parts) != 2 { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Format: /delphone <phone_id>", nil); return }
+	id, _ := strconv.ParseInt(parts[1], 10, 64)
+	if err := h.Repo.DeletePhone(ctx, id); err != nil { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Xatolik: "+err.Error(), nil); return }
+	_ = h.Bot.SendMessage(ctx, m.Chat.ID, "✅ Telefon o'chirildi", nil)
+}
+
+func (h *Handler) handleAdminVIP(ctx context.Context, m *Message) {
+	if !h.adminOnly(m) { return }
+	parts := strings.Fields(m.Text)
+	if len(parts) != 3 { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Format: /vip <phone_id> <kun>", nil); return }
+	id, _ := strconv.ParseInt(parts[1], 10, 64)
+	days, _ := strconv.Atoi(parts[2])
+	if err := h.Repo.SetPhoneVIP(ctx, id, days); err != nil { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Xatolik: "+err.Error(), nil); return }
+	_ = h.Bot.SendMessage(ctx, m.Chat.ID, "✅ VIP berildi", nil)
+}
+
+func (h *Handler) handleAdminSold(ctx context.Context, m *Message) {
+	if !h.adminOnly(m) { return }
+	parts := strings.Fields(m.Text)
+	if len(parts) != 2 { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Format: /sold <phone_id>", nil); return }
+	id, _ := strconv.ParseInt(parts[1], 10, 64)
+	if err := h.Repo.AdminSetPhoneSold(ctx, id); err != nil { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Xatolik: "+err.Error(), nil); return }
+	_ = h.Bot.SendMessage(ctx, m.Chat.ID, "✅ Sotildi deb belgilandi", nil)
+}
+
+func (h *Handler) handleAdminPrice(ctx context.Context, m *Message) {
+	if !h.adminOnly(m) { return }
+	parts := strings.Fields(m.Text)
+	if len(parts) != 3 { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Format: /price <phone_id> <usd>", nil); return }
+	id, _ := strconv.ParseInt(parts[1], 10, 64)
+	usd, _ := strconv.ParseFloat(parts[2], 64)
+	if err := h.Repo.SetPhonePriceAdmin(ctx, id, usd, h.RateUSD); err != nil { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Xatolik: "+err.Error(), nil); return }
+	_ = h.Bot.SendMessage(ctx, m.Chat.ID, "✅ Narx yangilandi", nil)
+}
+
+func (h *Handler) handleAdminExtend(ctx context.Context, m *Message) {
+	if !h.adminOnly(m) { return }
+	parts := strings.Fields(m.Text)
+	if len(parts) != 3 { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Format: /extend <shop_id> <kun>", nil); return }
+	shopID, _ := strconv.ParseInt(parts[1], 10, 64)
+	days, _ := strconv.Atoi(parts[2])
+	if err := h.Repo.ExtendSubscription(ctx, shopID, days); err != nil { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Xatolik: "+err.Error(), nil); return }
+	_ = h.Bot.SendMessage(ctx, m.Chat.ID, "✅ Obuna uzaytirildi", nil)
+}
+
+func (h *Handler) handleAdminShopDetail(ctx context.Context, m *Message) {
+	if !h.adminOnly(m) { return }
+	parts := strings.Fields(m.Text)
+	if len(parts) != 2 { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Format: /shop <shop_id>", nil); return }
+	id, _ := strconv.ParseInt(parts[1], 10, 64)
+	s, err := h.Repo.GetShopByID(ctx, id)
+	if err != nil || s == nil { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Topilmadi", nil); return }
+	phones, _ := h.Repo.ListShopPhones(ctx, id, 20)
+	var b strings.Builder
+	b.WriteString(fmt.Sprintf("🏪 <b>%s</b> (#%d)\nMall: %s\nTel: %s\nIsh vaqti: %s\nMap: %s\n\n", s.ShopName, s.ID, s.MallName, s.PhoneNumber, s.WorkingHours, s.MapURL))
+	for _, p := range phones {
+		b.WriteString(fmt.Sprintf("• #%d %s %s %dGB — $%.0f (%s)\n", p.ID, p.Brand, p.Model, p.StorageGB, p.PriceUSD, p.Status))
+	}
+	_ = h.Bot.SendMessage(ctx, m.Chat.ID, b.String(), nil)
+}
+
+func (h *Handler) handleAdminRecentPhones(ctx context.Context, m *Message) {
+	if !h.adminOnly(m) { return }
+	items, err := h.Repo.ListRecentPhones(ctx, 20)
+	if err != nil { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Xatolik: "+err.Error(), nil); return }
+	var b strings.Builder
+	b.WriteString("📱 <b>Oxirgi telefonlar</b>\n\n")
+	for _, p := range items {
+		b.WriteString(fmt.Sprintf("#%d %s %s — $%.0f | %s | %s\n", p.ID, p.Brand, p.Model, p.PriceUSD, p.ShopName, p.Status))
+	}
+	_ = h.Bot.SendMessage(ctx, m.Chat.ID, b.String(), nil)
 }
