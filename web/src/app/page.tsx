@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Mall, Phone, SearchFilters, Shop } from "@/types";
-import { fetchMalls, fetchShopPhones, fetchShops, formatUSD, formatUZS, logSearch, searchPhones, tgContactLink, fetchPromotions, fetchSettings, fetchMyShop, createMyPhone, markMyPhoneSold, deleteMyPhone } from "@/lib/api";
+import { fetchMalls, fetchShopPhones, fetchShops, formatUSD, formatUZS, logSearch, searchPhones, tgContactLink, fetchPromotions, fetchSettings, fetchMyShop, createMyPhone, markMyPhoneSold, deleteMyPhone, tgImageUrl, createOrder, fetchMyShopOrders } from "@/lib/api";
 
 const DEFAULT_FILTERS: SearchFilters = {
   q: "",
@@ -41,6 +41,7 @@ export default function HomePage() {
   const [myShop, setMyShop] = useState<any>(null);
   const [myPhones, setMyPhones] = useState<any[]>([]);
   const [addForm, setAddForm] = useState({brand:"", model:"", storage_gb:"", price_usd:"", condition:"USED"});
+  const [myOrders, setMyOrders] = useState<any[]>([]);
   const [addMsg, setAddMsg] = useState<string>("");
   const [filters, setFilters] = useState<SearchFilters>(DEFAULT_FILTERS);
   const [items, setItems] = useState<Phone[]>([]);
@@ -116,6 +117,7 @@ export default function HomePage() {
       const data = await fetchMyShop();
       setMyShop(data.shop || null);
       setMyPhones(data.phones || []);
+      try { const o = await fetchMyShopOrders(); setMyOrders(o.items || []); } catch {}
     } catch (e:any) {
       setMyShop(null);
       setMyPhones([]);
@@ -478,6 +480,20 @@ export default function HomePage() {
                     {myPhones.length===0 && <div className="text-xs text-slate-500">Hozircha e'lon yo'q.</div>}
                   </div>
                 </div>
+
+                <div className="mt-5">
+                  <div className="text-sm font-medium mb-2">So'nggi buyurtmalar/bronlar</div>
+                  <div className="space-y-2">
+                    {myOrders.slice(0,8).map((o:any)=>(
+                      <div key={o.id} className="rounded-xl border px-3 py-2 text-sm">
+                        <div className="font-medium">#{o.id} • Telefon ID: {o.phone_id}</div>
+                        <div className="text-xs text-slate-500">{o.buyer_name || "Mijoz"} {o.buyer_phone ? `• ${o.buyer_phone}` : ""}</div>
+                        {o.note ? <div className="text-xs text-slate-500 mt-1">{o.note}</div> : null}
+                      </div>
+                    ))}
+                    {myOrders.length===0 && <div className="text-xs text-slate-500">Hozircha buyurtma yo'q.</div>}
+                  </div>
+                </div>
               </div>
             ) : (
               <div className="mt-4 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">
@@ -538,8 +554,8 @@ function ProductCard({ phone: p }: { phone: Phone }) {
     <div className={`group relative overflow-hidden rounded-3xl bg-white shadow-sm ring-1 transition hover:-translate-y-0.5 hover:shadow-md ${p.is_vip ? "ring-amber-200" : "ring-black/5"}`}>
       {p.is_vip && <div className="absolute left-4 top-4 z-10 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800">TOP</div>}
       <div className="aspect-[4/3] overflow-hidden bg-slate-100">
-        {p.image_url ? (
-          <img src={p.image_url} alt={`${p.brand} ${p.model}`} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]" loading="lazy" />
+        {(p.image_url || (p.image_file_ids && p.image_file_ids[0])) ? (
+          <img src={p.image_url || tgImageUrl(p.image_file_ids?.[0])} alt={`${p.brand} ${p.model}`} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]" loading="lazy" />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200">
             <div className="text-center">
@@ -588,6 +604,25 @@ function Badge({ children }: { children: React.ReactNode }) {
 function DetailSheet({ phone: p, onClose }: { phone: Phone; onClose: () => void }) {
   const contact = tgContactLink(p);
   const tel = p.shop_phone ? `tel:${p.shop_phone.replace(/[^+\d]/g, "")}` : null;
+  const img = p.image_url || (p.image_file_ids && p.image_file_ids[0] ? tgImageUrl(p.image_file_ids[0]) : "");
+  const [showOrder, setShowOrder] = useState(false);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [note, setNote] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submitOrder(e:any){
+    e.preventDefault();
+    setBusy(true); setMsg("");
+    try {
+      await createOrder({phone_id: p.id, name, phone, note});
+      setMsg("✅ So'rov yuborildi! Sotuvchi siz bilan bog'lanadi.");
+      setShowOrder(false); setName(""); setPhone(""); setNote("");
+    } catch(err:any) {
+      setMsg("Xatolik: " + (err?.message || "yuborilmadi"));
+    } finally { setBusy(false); }
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" onClick={onClose}>
@@ -596,8 +631,8 @@ function DetailSheet({ phone: p, onClose }: { phone: Phone; onClose: () => void 
         <div className="grid gap-5 lg:grid-cols-[1.05fr_0.95fr]">
           <div className="overflow-hidden rounded-3xl bg-white ring-1 ring-black/5">
             <div className="aspect-[4/4] bg-slate-100">
-              {p.image_url ? (
-                <img src={p.image_url} alt={`${p.brand} ${p.model}`} className="h-full w-full object-contain bg-white p-6" />
+              {img ? (
+                <img src={img} alt={`${p.brand} ${p.model}`} className="h-full w-full object-contain bg-white p-6" />
               ) : (
                 <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200">
                   <div className="text-center">
@@ -656,11 +691,23 @@ function DetailSheet({ phone: p, onClose }: { phone: Phone; onClose: () => void 
                   Qo'ng'iroq qilish
                 </a>
               ) : (
-                <a href={contact} target="_blank" rel="noreferrer" className="rounded-2xl bg-white px-4 py-3.5 text-center text-sm font-semibold text-slate-900 ring-1 ring-black/10 hover:bg-slate-50">
-                  Raqam so'rash
-                </a>
+                <button onClick={() => setShowOrder(v=>!v)} className="rounded-2xl bg-white px-4 py-3.5 text-center text-sm font-semibold text-slate-900 ring-1 ring-black/10 hover:bg-slate-50">
+                  Bron qilish
+                </button>
               )}
             </div>
+            <button onClick={() => setShowOrder(v=>!v)} className="mt-3 w-full rounded-2xl bg-emerald-600 px-4 py-3.5 text-center text-sm font-semibold text-white hover:bg-emerald-700">🛒 Bron qilish / Buyurtma</button>
+
+            {showOrder && (
+              <form onSubmit={submitOrder} className="mt-3 rounded-2xl bg-white p-4 ring-1 ring-black/5 space-y-3">
+                <div className="text-sm font-semibold">Buyurtma/bron</div>
+                <input value={name} onChange={e=>setName(e.target.value)} placeholder="Ismingiz" className="w-full rounded-xl border px-3 py-2.5 text-sm" />
+                <input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Telefon raqamingiz" className="w-full rounded-xl border px-3 py-2.5 text-sm" />
+                <input value={note} onChange={e=>setNote(e.target.value)} placeholder="Izoh (ixtiyoriy)" className="w-full rounded-xl border px-3 py-2.5 text-sm" />
+                <button disabled={busy} type="submit" className="w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white disabled:opacity-60">{busy?"Yuborilmoqda...":"Yuborish"}</button>
+              </form>
+            )}
+            {msg && <div className="mt-3 rounded-xl bg-slate-100 p-3 text-sm text-slate-700">{msg}</div>}
 
             <p className="mt-4 text-xs leading-5 text-slate-500">E'lon ma'lumotlari sotuvchi tomonidan taqdim etilgan. Xarid oldidan qurilmani joyida tekshirish tavsiya etiladi.</p>
           </div>
@@ -746,7 +793,7 @@ function ShopSheet({ shop, phones, loading, onClose, onOpenPhone }: { shop: Shop
                   {phones.map((p) => (
                     <button key={p.id} onClick={() => onOpenPhone(p)} className="flex gap-3 rounded-2xl bg-white p-3 text-left ring-1 ring-black/5 transition hover:shadow-sm">
                       <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-slate-100">
-                        {p.image_url ? <img src={p.image_url} alt={p.model} className="h-full w-full object-cover" loading="lazy" /> : <div className="flex h-full w-full items-center justify-center text-2xl">📱</div>}
+                        {(p.image_url || p.image_file_ids?.[0]) ? <img src={p.image_url || tgImageUrl(p.image_file_ids?.[0])} alt={p.model} className="h-full w-full object-cover" loading="lazy" /> : <div className="flex h-full w-full items-center justify-center text-2xl">📱</div>}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-semibold text-slate-900">{p.brand} {p.model}</div>

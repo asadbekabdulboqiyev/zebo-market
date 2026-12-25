@@ -79,6 +79,22 @@ export function formatUSD(v?: number | null): string {
   return `$${new Intl.NumberFormat("en-US").format(v)}`;
 }
 
+export function tgImageUrl(fileId?: string): string {
+  if (!fileId) return "";
+  return `${getApiBase()}/tg/file/${encodeURIComponent(fileId)}`;
+}
+
+export async function createOrder(payload: {phone_id:number; name:string; phone:string; note?:string}) {
+  const initData = getInitData();
+  const res = await fetch(`${getApiBase()}/orders`, {method:'POST', headers:{'Content-Type':'application/json', ...(initData?{'Authorization':`tma ${initData}`}:{})}, body: JSON.stringify(payload)});
+  if(!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+export async function fetchMyShopOrders() {
+  return authApiFetch<any>(`/me/shop/orders`);
+}
+
 export function tgContactLink(phone: Phone): string {
   if (phone.owner_tg_username) return `https://t.me/${phone.owner_tg_username}`;
   return `tg://user?id=${phone.owner_tg_id}`;

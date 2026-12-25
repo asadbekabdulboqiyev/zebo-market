@@ -95,6 +95,8 @@ type Shop struct {
 	Description           string           `json:"description,omitempty"`
 	WorkingHours          string           `json:"working_hours,omitempty"`
 	MapURL                string           `json:"map_url,omitempty"`
+	IsBlocked             bool             `json:"is_blocked,omitempty"`
+	IsFeatured            bool             `json:"is_featured,omitempty"`
 	MallName              string           `json:"mall_name,omitempty"`
 	MallSlug              string           `json:"mall_slug,omitempty"`
 	ActiveListings        int              `json:"active_listings,omitempty"`

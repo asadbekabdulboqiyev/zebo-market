@@ -47,6 +47,7 @@ func shopSelect() string {
 			s.telegram_channel_id, coalesce(s.telegram_channel_title,''), s.subscription_tier, s.subscription_expires_at,
 			s.is_verified, s.rating_avg, s.rating_count, s.free_listing_limit,
 			coalesce(s.logo_url,''), coalesce(s.cover_url,''), coalesce(s.description,''), coalesce(s.working_hours,''), coalesce(s.map_url,''),
+			s.is_blocked, s.is_featured,
 			coalesce(m.name,''), coalesce(m.slug,''),
 			COALESCE((SELECT COUNT(*) FROM phones p WHERE p.shop_id=s.id AND p.status='ACTIVE'),0) as active_listings,
 			s.created_at
@@ -92,6 +93,7 @@ func scanShop(row pgx.Row) (*domain.Shop, error) {
 		&s.TelegramChannelID, &s.TelegramChannelTitle, &s.SubscriptionTier, &s.SubscriptionExpiresAt,
 		&s.IsVerified, &s.RatingAvg, &s.RatingCount, &s.FreeListingLimit,
 		&s.LogoURL, &s.CoverURL, &s.Description, &s.WorkingHours, &s.MapURL,
+		&s.IsBlocked, &s.IsFeatured,
 		&s.MallName, &s.MallSlug, &s.ActiveListings, &s.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) { return nil, nil }
 	return &s, err
@@ -103,6 +105,7 @@ func scanShopRow(rows pgx.Rows) (*domain.Shop, error) {
 		&s.TelegramChannelID, &s.TelegramChannelTitle, &s.SubscriptionTier, &s.SubscriptionExpiresAt,
 		&s.IsVerified, &s.RatingAvg, &s.RatingCount, &s.FreeListingLimit,
 		&s.LogoURL, &s.CoverURL, &s.Description, &s.WorkingHours, &s.MapURL,
+		&s.IsBlocked, &s.IsFeatured,
 		&s.MallName, &s.MallSlug, &s.ActiveListings, &s.CreatedAt)
 	return &s, err
 }

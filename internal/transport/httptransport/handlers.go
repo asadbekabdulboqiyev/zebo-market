@@ -1,6 +1,7 @@
 package httptransport
 
 import (
+	"io"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -59,14 +60,17 @@ func (s *Server) Router() http.Handler {
 		r.Get("/phones", s.handleSearchPhones)
 		r.Get("/phones/{id}", s.handleGetPhone)
 		r.Post("/search/log", s.handleSearchLog)
+		r.Post("/orders", s.handleCreateOrder)
 		r.Get("/promotions", s.handlePromotions)
 		r.Get("/settings", s.handleSettings)
+		r.Get("/tg/file/{fileID}", s.handleTGFile)
 
 		// Authenticated endpoints
 		r.Group(func(r chi.Router) {
 			r.Use(WebAppAuth(s.BotToken, s.InitDataMax))
 			r.Get("/me", s.handleMe)
 			r.Get("/me/shop", s.handleMyShop)
+			r.Get("/me/shop/orders", s.handleMyShopOrders)
 			r.Post("/me/shop/phones", s.handleCreateMyPhone)
 			r.Post("/me/shop/phones/{id}/sold", s.handleMyPhoneSold)
 			r.Delete("/me/shop/phones/{id}", s.handleMyPhoneDelete)
@@ -335,6 +339,60 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"banner_text": banner, "ticker_enabled": ticker == "1"})
 }
 
+func (s *Server) handleCreateOrder(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		PhoneID int64 `json:"phone_id"`
+		Name string `json:"name"`
+		Phone string `json:"phone"`
+		Note string `json:"note"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil { httpError(w,400,"bad json"); return }
+	if body.PhoneID == 0 || (strings.TrimSpace(body.Name)=="" && strings.TrimSpace(body.Phone)=="") { httpError(w,400,"phone_id and name/phone required"); return }
+	var buyerUserID *int64
+	var tgID int64
+	if initData := InitDataFromContext(r.Context()); initData != nil && initData.User.ID != 0 {
+		u, err := s.Repo.UpsertUser(r.Context(), initData.User.ID, initData.User.Username, initData.User.FirstName, initData.User.LastName, initData.User.LanguageCode)
+		if err == nil && u != nil { buyerUserID = &u.ID; tgID = initData.User.ID; if body.Name=="" { body.Name = strings.TrimSpace(u.FirstName+" "+u.LastName) } }
+	}
+	o, err := s.Repo.CreateOrder(r.Context(), body.PhoneID, buyerUserID, strings.TrimSpace(body.Name), strings.TrimSpace(body.Phone), tgID, strings.TrimSpace(body.Note))
+	if err != nil { httpError(w, 400, err.Error()); return }
+	writeJSON(w, 201, map[string]any{"ok":true, "order": o})
+}
+
+func (s *Server) handleMyShopOrders(w http.ResponseWriter, r *http.Request) {
+	initData := InitDataFromContext(r.Context())
+	if initData == nil || initData.User.ID == 0 { httpError(w, 401, "unauthorized"); return }
+	u, err := s.Repo.UpsertUser(r.Context(), initData.User.ID, initData.User.Username, initData.User.FirstName, initData.User.LastName, initData.User.LanguageCode)
+	if err != nil { httpError(w, 500, err.Error()); return }
+	shop, err := s.Repo.GetShopByOwner(r.Context(), u.ID)
+	if err != nil || shop == nil { httpError(w, 403, "shop_not_found"); return }
+	orders, err := s.Repo.ListShopOrders(r.Context(), shop.ID, 100)
+	if err != nil { httpError(w, 500, err.Error()); return }
+	if orders == nil { orders = []postgres.Order{} }
+	writeJSON(w, 200, map[string]any{"items": orders})
+}
+
+func (s *Server) handleTGFile(w http.ResponseWriter, r *http.Request) {
+	fileID := chi.URLParam(r, "fileID")
+	if fileID == "" { httpError(w, 400, "file_id required"); return }
+	// Resolve Telegram file path
+	api := fmt.Sprintf("https://api.telegram.org/bot%s/getFile?file_id=%s", s.BotToken, fileID)
+	resp, err := http.Get(api)
+	if err != nil { httpError(w, 502, "telegram error"); return }
+	defer resp.Body.Close()
+	var gr struct { Ok bool `json:"ok"`; Result struct { FilePath string `json:"file_path"` } `json:"result"` }
+	if err := json.NewDecoder(resp.Body).Decode(&gr); err != nil || !gr.Ok || gr.Result.FilePath == "" { httpError(w, 404, "file not found"); return }
+	fileURL := fmt.Sprintf("https://api.telegram.org/file/bot%s/%s", s.BotToken, gr.Result.FilePath)
+	// proxy bytes (simple)
+	fr, err := http.Get(fileURL)
+	if err != nil { httpError(w, 502, "fetch failed"); return }
+	defer fr.Body.Close()
+	w.Header().Set("Content-Type", fr.Header.Get("Content-Type"))
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.WriteHeader(fr.StatusCode)
+	_, _ = io.Copy(w, fr.Body)
+}
+
 func (s *Server) handleMyShop(w http.ResponseWriter, r *http.Request) {
 	initData := InitDataFromContext(r.Context())
 	if initData == nil || initData.User.ID == 0 { httpError(w, 401, "unauthorized"); return }
@@ -399,6 +457,7 @@ func (s *Server) handleMyPhoneSold(w http.ResponseWriter, r *http.Request) {
 	if err != nil { httpError(w, 500, err.Error()); return }
 	shop, err := s.Repo.GetShopByOwner(r.Context(), u.ID)
 	if err != nil || shop == nil { httpError(w, 403, "shop_not_found"); return }
+	if shop.IsBlocked { httpError(w, 403, "shop_blocked"); return }
 	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err := s.Repo.MarkPhoneSold(r.Context(), id, shop.ID); err != nil { httpError(w, 500, err.Error()); return }
 	writeJSON(w, 200, map[string]any{"ok":true})
@@ -411,6 +470,7 @@ func (s *Server) handleMyPhoneDelete(w http.ResponseWriter, r *http.Request) {
 	if err != nil { httpError(w, 500, err.Error()); return }
 	shop, err := s.Repo.GetShopByOwner(r.Context(), u.ID)
 	if err != nil || shop == nil { httpError(w, 403, "shop_not_found"); return }
+	if shop.IsBlocked { httpError(w, 403, "shop_blocked"); return }
 	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	// ensure phone belongs to shop
 	_, err = s.Repo.Pool.Exec(r.Context(), `DELETE FROM phones WHERE id=$1 AND shop_id=$2`, id, shop.ID)

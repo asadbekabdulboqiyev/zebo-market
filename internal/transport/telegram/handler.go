@@ -226,13 +226,17 @@ func (h *Handler) handleChannelPost(ctx context.Context, m *Message, edited bool
 	if m.Chat.Type != "channel" && m.Chat.Type != "supergroup" {
 		return
 	}
-	shop, err := h.Repo.GetShopByChannelID(ctx, m.Chat.ID)
+ 	shop, err := h.Repo.GetShopByChannelID(ctx, m.Chat.ID)
 	if err != nil {
 		h.Logger.Error("lookup shop by channel failed", "err", err)
 		return
 	}
 	if shop == nil {
 		// Unknown channel; ignore silently.
+		return
+	}
+	if shop.IsBlocked {
+		h.Logger.Info("blocked shop channel post ignored", "shop_id", shop.ID)
 		return
 	}
 
@@ -402,11 +406,12 @@ func (h *Handler) markSoldCallback(ctx context.Context, cb *CallbackQuery, phone
 		_ = h.Bot.AnswerCallback(ctx, cb.ID, "Avval /start")
 		return
 	}
-	shop, err := h.Repo.GetShopByOwner(ctx, u.ID)
+ 	shop, err := h.Repo.GetShopByOwner(ctx, u.ID)
 	if err != nil || shop == nil {
 		_ = h.Bot.AnswerCallback(ctx, cb.ID, "Do'kon topilmadi")
 		return
 	}
+	if shop.IsBlocked { _ = h.Bot.AnswerCallback(ctx, cb.ID, "Do'kon bloklangan"); return }
 	if err := h.Repo.MarkPhoneSold(ctx, phoneID, shop.ID); err != nil {
 		_ = h.Bot.AnswerCallback(ctx, cb.ID, "Xatolik: "+err.Error())
 		return
@@ -436,11 +441,12 @@ func (h *Handler) askNewPrice(ctx context.Context, cb *CallbackQuery, phoneID in
 		_ = h.Bot.AnswerCallback(ctx, cb.ID, "Avval /start")
 		return
 	}
-	shop, err := h.Repo.GetShopByOwner(ctx, u.ID)
+ 	shop, err := h.Repo.GetShopByOwner(ctx, u.ID)
 	if err != nil || shop == nil {
 		_ = h.Bot.AnswerCallback(ctx, cb.ID, "Do'kon topilmadi")
 		return
 	}
+	if shop.IsBlocked { _ = h.Bot.AnswerCallback(ctx, cb.ID, "Do'kon bloklangan"); return }
 
 	h.mu.Lock()
 	h.state[cb.From.ID] = sellerState{Action: "await_price", PhoneID: phoneID, ShopID: shop.ID, Expires: time.Now().Add(5 * time.Minute)}
@@ -563,6 +569,10 @@ func (h *Handler) tryCreateListingFromMessage(ctx context.Context, m *Message) b
 	shop, err := h.Repo.GetShopByOwner(ctx, u.ID)
 	if err != nil || shop == nil {
 		return false
+	}
+	if shop.IsBlocked {
+		_ = h.Bot.SendMessage(ctx, m.Chat.ID, "⛔️ Do'koningiz bloklangan. Admin bilan bog'laning.", nil)
+		return true
 	}
 
 	parsed := h.Parser.Parse(text)
