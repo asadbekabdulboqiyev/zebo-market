@@ -566,9 +566,9 @@ export default function HomePage() {
             <div className="text-sm text-slate-500">{shops.length} ta do'kon</div>
           </div>
 
-          <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-5 flex gap-4 overflow-x-auto pb-2 no-scrollbar md:grid md:grid-cols-2 xl:grid-cols-3 md:overflow-visible">
             {shops.map((shop) => (
-              <button key={shop.id} onClick={() => openShop(shop)} className="text-left">
+              <button key={shop.id} onClick={() => openShop(shop)} className="text-left min-w-[290px] md:min-w-0">
                 <div className="group overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-black/5 transition hover:-translate-y-0.5 hover:shadow-md">
                   <div className="relative h-28 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-700">
                     {shop.cover_url ? <img src={shop.cover_url} alt={shop.shop_name} className="h-full w-full object-cover opacity-70" loading="lazy" decoding="async" /> : null}
@@ -668,6 +668,8 @@ export default function HomePage() {
           </div>
         </footer>
       </div>
+
+      <button onClick={()=>window.scrollTo({top:0,behavior:'smooth'})} className="fixed bottom-24 right-4 z-40 hidden sm:flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-lg ring-1 ring-black/10 text-slate-700" aria-label="Yuqoriga">↑</button>
 
       {/* Mobile bottom bar */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-white/95 backdrop-blur sm:hidden">
@@ -980,6 +982,7 @@ function DetailSheet({ phone: p, onClose }: { phone: Phone; onClose: () => void 
                   <div className="text-sm text-slate-500">Narx</div>
                   <div className="mt-1 text-3xl font-bold text-slate-900">{formatUZS(p.price_uzs)}</div>
                   {p.price_usd ? <div className="mt-1 text-sm text-slate-500">{formatUSD(p.price_usd)}</div> : null}
+                  {(p as any).discount_percent ? <div className="mt-2 inline-flex rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700">Chegirma -{(p as any).discount_percent}%</div> : null}
                 </div>
                 <div className="rounded-2xl bg-emerald-50 px-3 py-2 text-right">
                   <div className="text-[11px] text-emerald-700">Mavjud</div>
