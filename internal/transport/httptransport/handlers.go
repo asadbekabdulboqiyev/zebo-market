@@ -437,6 +437,7 @@ type createPhoneReq struct {
 	PriceUSD float64 `json:"price_usd"`
 	BatteryHealth *int `json:"battery_health"`
 	Description string `json:"description"`
+	ImageURL string `json:"image_url"`
 }
 
 func (s *Server) handleCreateMyPhone(w http.ResponseWriter, r *http.Request) {
@@ -467,6 +468,7 @@ func (s *Server) handleCreateMyPhone(w http.ResponseWriter, r *http.Request) {
 		Condition: domain.PhoneCondition(cond),
 		BatteryHealth: req.BatteryHealth,
 		PriceUSD: &req.PriceUSD, PriceUZS: &priceUZS, ExchangeRate: &rate,
+		ImageURL: strings.TrimSpace(req.ImageURL),
 	}
 	phone, err := s.Repo.UpsertPhoneFromChannel(r.Context(), p)
 	if err != nil { httpError(w, 500, err.Error()); return }
@@ -512,13 +514,13 @@ func (s *Server) handleUpdateMyPhone(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	var body struct {
 		Brand string `json:"brand"`; Model string `json:"model"`; StorageGB *int `json:"storage_gb"`; RamGB *int `json:"ram_gb"`; Battery *int `json:"battery_health"`
-		Condition string `json:"condition"`; HasBox bool `json:"has_box_docs"`; IMEI *bool `json:"imei_registered"`; PriceUSD float64 `json:"price_usd"`
+		Condition string `json:"condition"`; HasBox bool `json:"has_box_docs"`; IMEI *bool `json:"imei_registered"`; PriceUSD float64 `json:"price_usd"`; ImageURL string `json:"image_url"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil { httpError(w,400,"bad json"); return }
 	if body.Brand=="" || body.Model=="" || body.PriceUSD<=0 { httpError(w,400,"brand,model,price_usd required"); return }
 	cond := strings.ToUpper(strings.TrimSpace(body.Condition)); if cond!="NEW" { cond="USED" }
 	rate := 12600.0
-	if err := s.Repo.UpdatePhoneByOwner(r.Context(), id, shop.ID, body.Brand, body.Model, body.StorageGB, body.RamGB, body.Battery, cond, body.HasBox, body.IMEI, body.PriceUSD, rate); err != nil { httpError(w,500,err.Error()); return }
+	if err := s.Repo.UpdatePhoneByOwner(r.Context(), id, shop.ID, body.Brand, body.Model, body.StorageGB, body.RamGB, body.Battery, cond, body.HasBox, body.IMEI, body.PriceUSD, rate, strings.TrimSpace(body.ImageURL)); err != nil { httpError(w,500,err.Error()); return }
 	writeJSON(w,200,map[string]any{"ok":true})
 }
 

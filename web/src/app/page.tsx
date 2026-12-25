@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Mall, Phone, SearchFilters, Shop } from "@/types";
-import { fetchMalls, fetchShopPhones, fetchShops, formatUSD, formatUZS, logSearch, searchPhones, tgContactLink, fetchPromotions, fetchSettings, fetchMyShop, createMyPhone, markMyPhoneSold, deleteMyPhone, tgImageUrl, createOrder, fetchMyShopOrders, updateMyPhonePrice, updateMyPhone, updateMyShopProfile } from "@/lib/api";
+import { fetchMalls, fetchShopPhones, fetchShops, formatUSD, formatUZS, logSearch, searchPhones, tgContactLink, fetchPromotions, fetchSettings, fetchMyShop, createMyPhone, markMyPhoneSold, deleteMyPhone, tgImageUrl, createOrder, fetchMyShopOrders, updateMyPhonePrice, updateMyPhone, updateMyShopProfile, fetchPhone } from "@/lib/api";
 
 const DEFAULT_FILTERS: SearchFilters = {
   q: "",
@@ -53,7 +53,7 @@ export default function HomePage() {
   const [showAdd, setShowAdd] = useState(false);
   const [myShop, setMyShop] = useState<any>(null);
   const [myPhones, setMyPhones] = useState<any[]>([]);
-  const [addForm, setAddForm] = useState({brand:"", model:"", storage_gb:"", price_usd:"", condition:"USED"});
+  const [addForm, setAddForm] = useState({brand:"", model:"", storage_gb:"", price_usd:"", condition:"USED", image_url:""});
   const [myOrders, setMyOrders] = useState<any[]>([]);
   const [editPhoneId, setEditPhoneId] = useState<number|null>(null);
   const [editPhone, setEditPhone] = useState<any>({});
@@ -86,7 +86,17 @@ export default function HomePage() {
     } catch {}
   }, []);
 
-  useEffect(() => { fetchMalls().then(setMalls).catch(() => {}); fetchShops().then(setShops).catch(() => {}); }, []);
+  useEffect(() => { 
+    fetchMalls().then(setMalls).catch(() => {}); 
+    fetchShops().then(setShops).catch(() => {}); 
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const q = sp.get('q') || ''; const brand = sp.get('brand') || ''; const mall = sp.get('mall') || '';
+      if (q || brand || mall) setFilters(f=>({...f, q, brand, mall}));
+      const pid = sp.get('phone');
+      if (pid) { fetchPhone(Number(pid)).then(d=>{ if(d && d.id) setSelected(d); }).catch(()=>{}); }
+    } catch {}
+  }, []);
   const effectiveFilters = useMemo(() => ({ ...filters, q: debouncedQ }), [filters, debouncedQ]);
 
   useEffect(() => {
@@ -153,9 +163,10 @@ export default function HomePage() {
         storage_gb: Number(addForm.storage_gb || 0),
         price_usd: Number(addForm.price_usd || 0),
         condition: addForm.condition,
+        image_url: addForm.image_url,
       });
       setAddMsg("✅ E'lon qo'shildi!");
-      setAddForm({brand:"", model:"", storage_gb:"", price_usd:"", condition:"USED"});
+      setAddForm({brand:"", model:"", storage_gb:"", price_usd:"", condition:"USED", image_url:""});
       const data = await fetchMyShop();
       setMyShop(data.shop || null);
       setMyPhones(data.phones || []);
@@ -487,10 +498,11 @@ export default function HomePage() {
                   <input className="rounded-xl border px-3 py-2.5 text-sm" placeholder="Model (iPhone 13)" value={addForm.model} onChange={e=>setAddForm({...addForm, model:e.target.value})} />
                   <input className="rounded-xl border px-3 py-2.5 text-sm" placeholder="Xotira (128)" value={addForm.storage_gb} onChange={e=>setAddForm({...addForm, storage_gb:e.target.value})} />
                   <input className="rounded-xl border px-3 py-2.5 text-sm" placeholder="Narx USD (350)" value={addForm.price_usd} onChange={e=>setAddForm({...addForm, price_usd:e.target.value})} />
-                  <select className="rounded-xl border px-3 py-2.5 text-sm col-span-2" value={addForm.condition} onChange={e=>setAddForm({...addForm, condition:e.target.value})}>
+                  <select className="rounded-xl border px-3 py-2.5 text-sm" value={addForm.condition} onChange={e=>setAddForm({...addForm, condition:e.target.value})}>
                     <option value="USED">Ishlatilgan</option>
                     <option value="NEW">Yangi</option>
                   </select>
+                  <input className="rounded-xl border px-3 py-2.5 text-sm" placeholder="Rasm URL (ixtiyoriy)" value={addForm.image_url} onChange={e=>setAddForm({...addForm, image_url:e.target.value})} />
                   <button type="submit" className="col-span-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white">E'lon qo'shish</button>
                 </form>
                 {addMsg && <div className="mt-3 text-sm text-slate-600">{addMsg}</div>}
@@ -506,7 +518,7 @@ export default function HomePage() {
                             <div className="text-xs text-slate-500">${p.price_usd} • {p.status}</div>
                           </div>
                           <div className="flex gap-1.5 shrink-0">
-                            <button onClick={()=>{ setEditPhoneId(editPhoneId===p.id?null:p.id); setEditPhone({brand:p.brand||"", model:p.model||"", storage_gb:p.storage_gb||"", ram_gb:p.ram_gb||"", battery_health:p.battery_health||"", condition:p.condition||"USED", has_box_docs:!!p.has_box_docs, imei_registered:!!p.imei_registered, price_usd:p.price_usd||""}); }} className="rounded-lg bg-slate-100 px-2 py-1 text-xs text-slate-700">Tahrir</button>
+                            <button onClick={()=>{ setEditPhoneId(editPhoneId===p.id?null:p.id); setEditPhone({brand:p.brand||"", model:p.model||"", storage_gb:p.storage_gb||"", ram_gb:p.ram_gb||"", battery_health:p.battery_health||"", condition:p.condition||"USED", has_box_docs:!!p.has_box_docs, imei_registered:!!p.imei_registered, price_usd:p.price_usd||"", image_url:p.image_url||""}); }} className="rounded-lg bg-slate-100 px-2 py-1 text-xs text-slate-700">Tahrir</button>
                             <button onClick={async()=>{ try{ await markMyPhoneSold(p.id); const d=await fetchMyShop(); setMyPhones(d.phones||[]);}catch(e:any){setAddMsg(e.message)} }} className="rounded-lg bg-emerald-50 px-2 py-1 text-xs text-emerald-700">Sotildi</button>
                             <button onClick={async()=>{ if(!confirm("O'chirilsinmi?")) return; try{ await deleteMyPhone(p.id); const d=await fetchMyShop(); setMyPhones(d.phones||[]);}catch(e:any){setAddMsg(e.message)} }} className="rounded-lg bg-rose-50 px-2 py-1 text-xs text-rose-700">O'chirish</button>
                           </div>
@@ -524,6 +536,7 @@ export default function HomePage() {
                             </select>
                             <label className="flex items-center gap-2 text-xs px-1"><input type="checkbox" checked={!!editPhone.has_box_docs} onChange={e=>setEditPhone({...editPhone, has_box_docs:e.target.checked})} /> Karobka/dok</label>
                             <label className="flex items-center gap-2 text-xs px-1"><input type="checkbox" checked={!!editPhone.imei_registered} onChange={e=>setEditPhone({...editPhone, imei_registered:e.target.checked})} /> IMEI toza</label>
+                            <input className="rounded-lg border px-2.5 py-2 text-xs col-span-2" value={editPhone.image_url||""} onChange={e=>setEditPhone({...editPhone, image_url:e.target.value})} placeholder="Rasm URL (https://...)" />
                             <button onClick={async()=>{ try{ await updateMyPhone(p.id,{...editPhone, storage_gb:Number(editPhone.storage_gb||0)||null, ram_gb:Number(editPhone.ram_gb||0)||null, battery_health:Number(editPhone.battery_health||0)||null, price_usd:Number(editPhone.price_usd||0)}); setEditPhoneId(null); const d=await fetchMyShop(); setMyPhones(d.phones||[]); setAddMsg("Saqlandi"); }catch(e:any){setAddMsg(e.message)} }} className="col-span-2 rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white">Saqlash</button>
                           </div>
                         )}

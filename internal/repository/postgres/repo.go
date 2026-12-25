@@ -156,6 +156,7 @@ type UpsertPhoneParams struct {
 	PriceUZS        *float64
 	ExchangeRate    *float64
 	ImageFileIDs    []string
+	ImageURL        string
 }
 
 func (r *Repo) UpsertPhoneFromChannel(ctx context.Context, p UpsertPhoneParams) (*domain.Phone, error) {
@@ -163,8 +164,8 @@ func (r *Repo) UpsertPhoneFromChannel(ctx context.Context, p UpsertPhoneParams) 
 	q := `INSERT INTO phones (
 			shop_id, mall_id, source_channel_id, source_message_id, raw_text,
 			brand, model, model_canonical, storage_gb, ram_gb, condition, battery_health,
-			has_box_docs, imei_registered, price_usd, price_uzs, exchange_rate_used, image_file_ids, status, posted_at
-		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'ACTIVE',NOW())
+			has_box_docs, imei_registered, price_usd, price_uzs, exchange_rate_used, image_file_ids, image_url, status, posted_at
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'ACTIVE',NOW())
 		ON CONFLICT (source_channel_id, source_message_id) WHERE source_channel_id IS NOT NULL AND source_message_id IS NOT NULL
 		DO UPDATE SET
 			raw_text=EXCLUDED.raw_text, brand=EXCLUDED.brand, model=EXCLUDED.model, model_canonical=EXCLUDED.model_canonical,
@@ -172,6 +173,7 @@ func (r *Repo) UpsertPhoneFromChannel(ctx context.Context, p UpsertPhoneParams) 
 			has_box_docs=EXCLUDED.has_box_docs, imei_registered=EXCLUDED.imei_registered,
 			price_usd=EXCLUDED.price_usd, price_uzs=EXCLUDED.price_uzs, exchange_rate_used=EXCLUDED.exchange_rate_used,
 			image_file_ids=CASE WHEN array_length(EXCLUDED.image_file_ids,1) > 0 THEN EXCLUDED.image_file_ids ELSE phones.image_file_ids END,
+			image_url=CASE WHEN EXCLUDED.image_url <> '' THEN EXCLUDED.image_url ELSE phones.image_url END,
 			status=CASE WHEN phones.status='SOLD' THEN phones.status ELSE 'ACTIVE' END,
 			updated_at=NOW()
 		RETURNING id`
@@ -179,7 +181,7 @@ func (r *Repo) UpsertPhoneFromChannel(ctx context.Context, p UpsertPhoneParams) 
 	err := r.Pool.QueryRow(ctx, q,
 		p.ShopID, p.MallID, p.SourceChannelID, p.SourceMessageID, p.RawText,
 		p.Brand, p.Model, p.ModelCanonical, p.StorageGB, p.RAMGB, p.Condition, p.BatteryHealth,
-		p.HasBoxDocs, p.IMEIRegistered, p.PriceUSD, p.PriceUZS, p.ExchangeRate, p.ImageFileIDs,
+		p.HasBoxDocs, p.IMEIRegistered, p.PriceUSD, p.PriceUZS, p.ExchangeRate, p.ImageFileIDs, p.ImageURL,
 	).Scan(&id)
 	if err != nil {
 		return nil, err
@@ -334,11 +336,11 @@ func (r *Repo) MarkPhoneSold(ctx context.Context, phoneID, shopID int64) error {
 	return nil
 }
 
-func (r *Repo) UpdatePhoneByOwner(ctx context.Context, phoneID, shopID int64, brand, model string, storageGB, ramGB, battery *int, condition string, hasBox bool, imei *bool, priceUSD float64, rate float64) error {
+func (r *Repo) UpdatePhoneByOwner(ctx context.Context, phoneID, shopID int64, brand, model string, storageGB, ramGB, battery *int, condition string, hasBox bool, imei *bool, priceUSD float64, rate float64, imageURL string) error {
 	var uzs *float64
 	if priceUSD > 0 { v := priceUSD * rate; uzs = &v }
-	_, err := r.Pool.Exec(ctx, `UPDATE phones SET brand=$3, model=$4, model_canonical=lower($4), storage_gb=$5, ram_gb=$6, battery_health=$7, condition=$8, has_box_docs=$9, imei_registered=$10, price_usd=$11, price_uzs=$12, exchange_rate_used=$13, updated_at=NOW() WHERE id=$1 AND shop_id=$2`,
-		phoneID, shopID, brand, model, storageGB, ramGB, battery, condition, hasBox, imei, priceUSD, uzs, rate)
+	_, err := r.Pool.Exec(ctx, `UPDATE phones SET brand=$3, model=$4, model_canonical=lower($4), storage_gb=$5, ram_gb=$6, battery_health=$7, condition=$8, has_box_docs=$9, imei_registered=$10, price_usd=$11, price_uzs=$12, exchange_rate_used=$13, image_url=CASE WHEN $14<>'' THEN $14 ELSE image_url END, updated_at=NOW() WHERE id=$1 AND shop_id=$2`,
+		phoneID, shopID, brand, model, storageGB, ramGB, battery, condition, hasBox, imei, priceUSD, uzs, rate, imageURL)
 	return err
 }
 
