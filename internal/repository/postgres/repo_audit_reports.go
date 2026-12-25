@@ -49,3 +49,27 @@ func (r *Repo) UpdateReportStatus(ctx context.Context, id int64, status string) 
 	_, err := r.Pool.Exec(ctx, `UPDATE reports SET status=$2 WHERE id=$1`, id, status)
 	return err
 }
+
+type AuditLog struct {
+	ID int64 `json:"id"`
+	ActorTgID int64 `json:"actor_tg_id"`
+	Action string `json:"action"`
+	Entity string `json:"entity"`
+	EntityID int64 `json:"entity_id"`
+	Meta string `json:"meta"`
+	CreatedAt string `json:"created_at"`
+}
+
+func (r *Repo) ListAudit(ctx context.Context, limit int) ([]AuditLog, error) {
+	if limit <= 0 { limit = 100 }
+	rows, err := r.Pool.Query(ctx, `SELECT id, coalesce(actor_tg_id,0), action, coalesce(entity,''), coalesce(entity_id,0), coalesce(meta::text,'{}'), created_at::text FROM audit_logs ORDER BY id DESC LIMIT $1`, limit)
+	if err != nil { return nil, err }
+	defer rows.Close()
+	var out []AuditLog
+	for rows.Next() {
+		var a AuditLog
+		if err := rows.Scan(&a.ID,&a.ActorTgID,&a.Action,&a.Entity,&a.EntityID,&a.Meta,&a.CreatedAt); err != nil { return nil, err }
+		out = append(out,a)
+	}
+	return out, rows.Err()
+}

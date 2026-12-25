@@ -13,7 +13,7 @@ export default function PhonePage() {
     const sp = new URLSearchParams(window.location.search);
     const id = Number(sp.get("id") || sp.get("phone") || "0");
     if (!id) { setErr("Telefon topilmadi"); return; }
-    fetchPhone(id).then(setPhone).catch((e) => setErr(e.message || "Xatolik"));
+    fetchPhone(id).then((p)=>{ setPhone(p); if(p) document.title = `${p.brand} ${p.model} — Zebo Market`; }).catch((e) => setErr(e.message || "Xatolik"));
   }, []);
 
   if (err) return <main className="min-h-screen bg-[#F6F7FB] p-6"><div className="mx-auto max-w-xl rounded-3xl bg-white p-6 ring-1 ring-black/5">{err}<div className="mt-4"><a className="text-slate-900 underline" href="/">Bosh sahifaga qaytish</a></div></div></main>;

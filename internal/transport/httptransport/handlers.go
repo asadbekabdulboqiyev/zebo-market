@@ -1,8 +1,6 @@
 package httptransport
 
 import (
-	"mime/multipart"
-	"bytes"
 	"io"
 	"context"
 	"encoding/json"
@@ -41,7 +39,7 @@ func NewServer(repo *postgres.Repo, botToken string, maxAge time.Duration, payme
 
 func (s *Server) Router() http.Handler {
 	r := chi.NewRouter()
-	r.Use(middleware.RequestID, middleware.RealIP, middleware.Recoverer, middleware.Timeout(30*time.Second))
+	r.Use(middleware.RequestID, middleware.RealIP, middleware.Logger, middleware.Recoverer, middleware.Timeout(30*time.Second))
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   []string{"https://zebo-market.pages.dev", "https://*.zebo-market.pages.dev", "https://*.onrender.com", "http://localhost:*"},
 		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
@@ -50,7 +48,7 @@ func (s *Server) Router() http.Handler {
 		MaxAge:           300,
 	}))
 
-	r.Get("/health", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]string{"status": "ok"}) })
+	r.Get("/health", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]any{"status":"ok","time":time.Now().UTC().Format(time.RFC3339)}) })
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(RateLimit(120, time.Minute))
@@ -68,6 +66,7 @@ func (s *Server) Router() http.Handler {
 		r.Get("/promotions", s.handlePromotions)
 		r.Get("/settings", s.handleSettings)
 		r.Get("/tg/file/{fileID}", s.handleTGFile)
+		r.Get("/images/{id}", s.handleImage)
 
 		// Authenticated endpoints
 		r.Group(func(r chi.Router) {
@@ -97,6 +96,7 @@ func (s *Server) Router() http.Handler {
 			r.Get("/admin/stats", s.handleAdminStats)
 			r.Get("/admin/reports", s.handleAdminReports)
 			r.Post("/admin/reports/{id}/status", s.handleAdminReportStatus)
+			r.Get("/admin/audit", s.handleAdminAudit)
 		})
 	})
 
@@ -325,6 +325,14 @@ func (s *Server) handleAdminReports(w http.ResponseWriter, r *http.Request) {
 	items, err := s.Repo.ListReports(r.Context(), 100)
 	if err != nil { httpError(w, 500, err.Error()); return }
 	writeJSON(w, 200, map[string]any{"items": items})
+}
+
+func (s *Server) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
+	initData := InitDataFromContext(r.Context())
+	if initData == nil || !s.Admins[initData.User.ID] { httpError(w, 403, "forbidden"); return }
+	items, err := s.Repo.ListAudit(r.Context(), 200)
+	if err != nil { httpError(w,500,err.Error()); return }
+	writeJSON(w,200,map[string]any{"items":items})
 }
 
 func (s *Server) handleAdminReportStatus(w http.ResponseWriter, r *http.Request) {
@@ -629,34 +637,26 @@ func (s *Server) handleMyShopUpload(w http.ResponseWriter, r *http.Request) {
 	file, header, err := r.FormFile("image")
 	if err != nil { httpError(w,400,"image required"); return }
 	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, 8<<20))
-	if err != nil { httpError(w,400,"read failed"); return }
+	data, err := io.ReadAll(io.LimitReader(file, 6<<20))
+	if err != nil || len(data) == 0 { httpError(w,400,"read failed"); return }
 	filename := header.Filename
 	if filename == "" { filename = "upload.jpg" }
-
-	var buf bytes.Buffer
-	mw := multipart.NewWriter(&buf)
-	_ = mw.WriteField("chat_id", fmt.Sprintf("%d", initData.User.ID))
-	fw, err := mw.CreateFormFile("photo", filename)
+	ct := header.Header.Get("Content-Type")
+	if ct == "" { ct = "image/jpeg" }
+	if !strings.HasPrefix(ct, "image/") { httpError(w,400,"only image allowed"); return }
+	id, err := s.Repo.SaveImage(r.Context(), initData.User.ID, filename, ct, data)
 	if err != nil { httpError(w,500,err.Error()); return }
-	if _, err := fw.Write(data); err != nil { httpError(w,500,err.Error()); return }
-	_ = mw.Close()
+	s.Repo.AddAudit(r.Context(), initData.User.ID, "image_upload", "image", id, map[string]any{"filename": filename})
+	writeJSON(w, 200, map[string]any{"ok": true, "image_url": fmt.Sprintf("/api/v1/images/%d", id)})
+}
 
-	req, err := http.NewRequestWithContext(r.Context(), http.MethodPost, fmt.Sprintf("https://api.telegram.org/bot%s/sendPhoto", s.BotToken), &buf)
-	if err != nil { httpError(w,500,err.Error()); return }
-	req.Header.Set("Content-Type", mw.FormDataContentType())
-	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
-	if err != nil { httpError(w,502,err.Error()); return }
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
-	var ar struct {
-		Ok bool `json:"ok"`
-		Description string `json:"description"`
-		Result struct { Photo []struct{ FileID string `json:"file_id"` } `json:"photo"` } `json:"result"`
-	}
-	if err := json.Unmarshal(body, &ar); err != nil { httpError(w,502,"telegram decode error"); return }
-	if !ar.Ok || len(ar.Result.Photo) == 0 { httpError(w,502,ar.Description); return }
-	fileID := ar.Result.Photo[len(ar.Result.Photo)-1].FileID
-	s.Repo.AddAudit(r.Context(), initData.User.ID, "image_upload", "phone_image", 0, map[string]any{"file_id": fileID})
-	writeJSON(w, 200, map[string]any{"ok": true, "file_id": fileID, "image_url": "/api/v1/tg/file/" + fileID})
+func (s *Server) handleImage(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || id <= 0 { httpError(w,400,"bad id"); return }
+	im, err := s.Repo.GetImage(r.Context(), id)
+	if err != nil { httpError(w,404,"not found"); return }
+	w.Header().Set("Content-Type", im.ContentType)
+	w.Header().Set("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800")
+	w.WriteHeader(200)
+	_, _ = w.Write(im.Data)
 }

@@ -1,6 +1,6 @@
 import type { Mall, Phone, SearchFilters, SearchResponse, Shop } from "@/types";
 
-function getApiBase(): string {
+export function getApiBase(): string {
   if (typeof window !== "undefined") {
     const qp = new URLSearchParams(window.location.search).get("api");
     const ls = window.localStorage.getItem("zebo_api");
