@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Mall, Phone, SearchFilters, Shop } from "@/types";
-import { fetchMalls, fetchShopPhones, fetchShops, formatUSD, formatUZS, logSearch, searchPhones, tgContactLink, fetchPromotions, fetchSettings, fetchMyShop, createMyPhone, markMyPhoneSold, deleteMyPhone, tgImageUrl, createOrder, fetchMyShopOrders } from "@/lib/api";
+import { fetchMalls, fetchShopPhones, fetchShops, formatUSD, formatUZS, logSearch, searchPhones, tgContactLink, fetchPromotions, fetchSettings, fetchMyShop, createMyPhone, markMyPhoneSold, deleteMyPhone, tgImageUrl, createOrder, fetchMyShopOrders, updateMyPhonePrice } from "@/lib/api";
 
 const DEFAULT_FILTERS: SearchFilters = {
   q: "",
@@ -472,6 +472,7 @@ export default function HomePage() {
                           <div className="text-xs text-slate-500">${p.price_usd} • {p.status}</div>
                         </div>
                         <div className="flex gap-2 shrink-0">
+                          <button onClick={async()=>{ const v=prompt('Yangi narx (USD):', String(p.price_usd||'')); if(!v) return; try{ await updateMyPhonePrice(p.id, Number(v)); const d=await fetchMyShop(); setMyPhones(d.phones||[]);}catch(e:any){setAddMsg(e.message)} }} className="rounded-lg bg-slate-100 px-2 py-1 text-xs text-slate-700">Narx</button>
                           <button onClick={async()=>{ try{ await markMyPhoneSold(p.id); const d=await fetchMyShop(); setMyPhones(d.phones||[]);}catch(e:any){setAddMsg(e.message)} }} className="rounded-lg bg-emerald-50 px-2 py-1 text-xs text-emerald-700">Sotildi</button>
                           <button onClick={async()=>{ try{ await deleteMyPhone(p.id); const d=await fetchMyShop(); setMyPhones(d.phones||[]);}catch(e:any){setAddMsg(e.message)} }} className="rounded-lg bg-rose-50 px-2 py-1 text-xs text-rose-700">O'chirish</button>
                         </div>

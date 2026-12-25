@@ -73,6 +73,7 @@ func (s *Server) Router() http.Handler {
 			r.Get("/me/shop/orders", s.handleMyShopOrders)
 			r.Post("/me/shop/phones", s.handleCreateMyPhone)
 			r.Post("/me/shop/phones/{id}/sold", s.handleMyPhoneSold)
+			r.Post("/me/shop/phones/{id}/price", s.handleMyPhonePrice)
 			r.Delete("/me/shop/phones/{id}", s.handleMyPhoneDelete)
 			r.Post("/requests", s.handleCreateRequest)
 		})
@@ -356,6 +357,16 @@ func (s *Server) handleCreateOrder(w http.ResponseWriter, r *http.Request) {
 	}
 	o, err := s.Repo.CreateOrder(r.Context(), body.PhoneID, buyerUserID, strings.TrimSpace(body.Name), strings.TrimSpace(body.Phone), tgID, strings.TrimSpace(body.Note))
 	if err != nil { httpError(w, 400, err.Error()); return }
+	// notify shop owner (best effort)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second); defer cancel()
+		oc, err := s.Repo.GetOrderContext(ctx, o.ID)
+		if err != nil || oc == nil || oc.OwnerTgID == 0 { return }
+		msg := fmt.Sprintf("🛒 <b>Yangi buyurtma/bron!</b>\n\n📱 %s %s\n👤 %s\n📞 %s\n📝 %s\n\nBuyurtma #%d", oc.Brand, oc.Model, o.BuyerName, o.BuyerPhone, o.Note, o.ID)
+		payload := map[string]any{"chat_id": oc.OwnerTgID, "text": msg, "parse_mode":"HTML"}
+		b, _ := json.Marshal(payload)
+		_, _ = http.Post("https://api.telegram.org/bot"+s.BotToken+"/sendMessage", "application/json", strings.NewReader(string(b)))
+	}()
 	writeJSON(w, 201, map[string]any{"ok":true, "order": o})
 }
 
@@ -461,6 +472,22 @@ func (s *Server) handleMyPhoneSold(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err := s.Repo.MarkPhoneSold(r.Context(), id, shop.ID); err != nil { httpError(w, 500, err.Error()); return }
 	writeJSON(w, 200, map[string]any{"ok":true})
+}
+
+func (s *Server) handleMyPhonePrice(w http.ResponseWriter, r *http.Request) {
+	initData := InitDataFromContext(r.Context())
+	if initData == nil || initData.User.ID == 0 { httpError(w, 401, "unauthorized"); return }
+	u, err := s.Repo.UpsertUser(r.Context(), initData.User.ID, initData.User.Username, initData.User.FirstName, initData.User.LastName, initData.User.LanguageCode)
+	if err != nil { httpError(w, 500, err.Error()); return }
+	shop, err := s.Repo.GetShopByOwner(r.Context(), u.ID)
+	if err != nil || shop == nil { httpError(w, 403, "shop_not_found"); return }
+	if shop.IsBlocked { httpError(w, 403, "shop_blocked"); return }
+	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	var body struct { PriceUSD float64 `json:"price_usd"` }
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.PriceUSD <= 0 { httpError(w,400,"price_usd required"); return }
+	rate := 12600.0
+	if err := s.Repo.UpdatePhonePrice(r.Context(), id, shop.ID, body.PriceUSD, body.PriceUSD*rate, rate); err != nil { httpError(w,500,err.Error()); return }
+	writeJSON(w,200,map[string]any{"ok":true})
 }
 
 func (s *Server) handleMyPhoneDelete(w http.ResponseWriter, r *http.Request) {

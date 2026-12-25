@@ -95,6 +95,10 @@ export async function fetchMyShopOrders() {
   return authApiFetch<any>(`/me/shop/orders`);
 }
 
+export async function updateMyPhonePrice(id:number, price_usd:number) {
+  return authApiFetch<any>(`/me/shop/phones/${id}/price`, {method:'POST', body: JSON.stringify({price_usd})});
+}
+
 export function tgContactLink(phone: Phone): string {
   if (phone.owner_tg_username) return `https://t.me/${phone.owner_tg_username}`;
   return `tg://user?id=${phone.owner_tg_id}`;

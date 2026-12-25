@@ -25,6 +25,26 @@ func (r *Repo) CreateOrder(ctx context.Context, phoneID int64, buyerUserID *int6
 	return &o, nil
 }
 
+type OrderContext struct {
+	OwnerTgID int64
+	ShopName string
+	Brand string
+	Model string
+	PriceUSD float64
+}
+
+func (r *Repo) GetOrderContext(ctx context.Context, orderID int64) (*OrderContext, error) {
+	var c OrderContext
+	err := r.Pool.QueryRow(ctx, `SELECT u.telegram_id, s.shop_name, coalesce(p.brand,''), coalesce(p.model,''), coalesce(p.price_usd,0)
+		FROM orders o
+		JOIN shops s ON s.id=o.shop_id
+		JOIN users u ON u.id=s.owner_user_id
+		JOIN phones p ON p.id=o.phone_id
+		WHERE o.id=$1`, orderID).Scan(&c.OwnerTgID,&c.ShopName,&c.Brand,&c.Model,&c.PriceUSD)
+	if err != nil { return nil, err }
+	return &c, nil
+}
+
 func (r *Repo) ListShopOrders(ctx context.Context, shopID int64, limit int) ([]Order, error) {
 	if limit <= 0 { limit = 50 }
 	rows, err := r.Pool.Query(ctx, `SELECT id, phone_id, shop_id, buyer_user_id, coalesce(buyer_name,''), coalesce(buyer_phone,''), coalesce(buyer_tg_id,0), coalesce(note,''), status, created_at::text FROM orders WHERE shop_id=$1 ORDER BY id DESC LIMIT $2`, shopID, limit)
