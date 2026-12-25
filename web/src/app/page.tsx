@@ -31,6 +31,19 @@ function haptic(type: "light" | "medium" | "success" = "light") {
   try { if (type === "success") w?.HapticFeedback?.notificationOccurred?.("success"); else w?.HapticFeedback?.impactOccurred?.(type); } catch {}
 }
 
+
+const IconPhone = ({className="w-5 h-5"}:{className?:string}) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M10 17h4"/></svg>
+);
+const IconStore = ({className="w-5 h-5"}:{className?:string}) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 9l1.5-4.5h15L21 9"/><path d="M3 9a2 2 0 104 0 2 2 0 104 0 2 2 0 104 0 2 2 0 104 0"/><path d="M5 11v8h14v-8"/><path d="M9 19v-5h6v5"/></svg>
+);
+const IconPlus = ({className="w-4 h-4"}:{className?:string}) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 5v14M5 12h14"/></svg>
+);
+const IconSearch = ({className="w-4 h-4"}:{className?:string}) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+);
 export default function HomePage() {
   const [malls, setMalls] = useState<Mall[]>([]);
   const [shops, setShops] = useState<Shop[]>([]);
@@ -426,9 +439,9 @@ export default function HomePage() {
       {/* Mobile bottom bar */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-white/95 backdrop-blur sm:hidden">
         <div className="mx-auto grid max-w-7xl grid-cols-3 gap-2 px-3 py-2 pb-[calc(env(safe-area-inset-bottom)+8px)]">
-          <a href="#phones" className="rounded-xl bg-slate-100 px-3 py-3 text-center text-xs font-medium text-slate-800">📱 Telefonlar</a>
-          <a href="#shops" className="rounded-xl bg-slate-100 px-3 py-3 text-center text-xs font-medium text-slate-800">🏪 Do'konlar</a>
-          <button onClick={openAddPanel} className="rounded-xl bg-slate-900 px-3 py-3 text-center text-xs font-medium text-white">+ E'lon</button>
+          <a href="#phones" className="rounded-xl bg-slate-100 px-3 py-3 text-xs font-medium text-slate-800 flex items-center justify-center gap-1.5"><IconPhone className="w-4 h-4"/>Telefonlar</a>
+          <a href="#shops" className="rounded-xl bg-slate-100 px-3 py-3 text-xs font-medium text-slate-800 flex items-center justify-center gap-1.5"><IconStore className="w-4 h-4"/>Do'konlar</a>
+          <button onClick={openAddPanel} className="rounded-xl bg-slate-900 px-3 py-3 text-xs font-medium text-white flex items-center justify-center gap-1.5"><IconPlus className="w-4 h-4"/>E'lon</button>
         </div>
       </div>
 
@@ -578,9 +591,9 @@ function ProductCard({ phone: p }: { phone: Phone }) {
         </div>
 
         <div className="mt-3 flex flex-wrap gap-1.5">
-          {p.battery_health ? <Badge>🔋 {p.battery_health}%</Badge> : null}
-          {p.has_box_docs ? <Badge>📦 Karobka/dok</Badge> : null}
-          {p.imei_registered ? <Badge>✓ IMEI</Badge> : null}
+          {p.battery_health ? <Badge>Batareya {p.battery_health}%</Badge> : null}
+          {p.has_box_docs ? <Badge>Karobka/dok</Badge> : null}
+          {p.imei_registered ? <Badge>IMEI toza</Badge> : null}
         </div>
 
         <div className="mt-4 flex items-end justify-between gap-3 border-t border-slate-100 pt-4">
@@ -637,7 +650,7 @@ function DetailSheet({ phone: p, onClose }: { phone: Phone; onClose: () => void 
               ) : (
                 <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200">
                   <div className="text-center">
-                    <div className="text-7xl">📱</div>
+                    <div className="mx-auto text-slate-400 flex justify-center"><IconPhone className="w-16 h-16"/></div>
                     <div className="mt-3 text-sm text-slate-500">{p.brand} {p.model}</div>
                   </div>
                 </div>
@@ -697,7 +710,7 @@ function DetailSheet({ phone: p, onClose }: { phone: Phone; onClose: () => void 
                 </button>
               )}
             </div>
-            <button onClick={() => setShowOrder(v=>!v)} className="mt-3 w-full rounded-2xl bg-emerald-600 px-4 py-3.5 text-center text-sm font-semibold text-white hover:bg-emerald-700">🛒 Bron qilish / Buyurtma</button>
+            <button onClick={() => setShowOrder(v=>!v)} className="mt-3 w-full rounded-2xl bg-emerald-600 px-4 py-3.5 text-center text-sm font-semibold text-white hover:bg-emerald-700">Bron qilish / Buyurtma</button>
 
             {showOrder && (
               <form onSubmit={submitOrder} className="mt-3 rounded-2xl bg-white p-4 ring-1 ring-black/5 space-y-3">
@@ -794,7 +807,7 @@ function ShopSheet({ shop, phones, loading, onClose, onOpenPhone }: { shop: Shop
                   {phones.map((p) => (
                     <button key={p.id} onClick={() => onOpenPhone(p)} className="flex gap-3 rounded-2xl bg-white p-3 text-left ring-1 ring-black/5 transition hover:shadow-sm">
                       <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-slate-100">
-                        {(p.image_url || p.image_file_ids?.[0]) ? <img src={p.image_url || tgImageUrl(p.image_file_ids?.[0])} alt={p.model} className="h-full w-full object-cover" loading="lazy" /> : <div className="flex h-full w-full items-center justify-center text-2xl">📱</div>}
+                        {(p.image_url || p.image_file_ids?.[0]) ? <img src={p.image_url || tgImageUrl(p.image_file_ids?.[0])} alt={p.model} className="h-full w-full object-cover" loading="lazy" /> : <div className="flex h-full w-full items-center justify-center text-slate-400"><IconPhone className="w-8 h-8"/></div>}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-semibold text-slate-900">{p.brand} {p.model}</div>
