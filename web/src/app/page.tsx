@@ -34,6 +34,8 @@ function haptic(type: "light" | "medium" | "success" = "light") {
 export default function HomePage() {
   const [malls, setMalls] = useState<Mall[]>([]);
   const [shops, setShops] = useState<Shop[]>([]);
+  const [promos, setPromos] = useState<any[]>([]);
+  const [banner, setBanner] = useState<string>("");
   const [filters, setFilters] = useState<SearchFilters>(DEFAULT_FILTERS);
   const [items, setItems] = useState<Phone[]>([]);
   const [total, setTotal] = useState(0);
@@ -103,6 +105,19 @@ export default function HomePage() {
 
   return (
     <main className="min-h-screen bg-[#F6F7FB] text-slate-900 safe-bottom">
+      {(banner || promos.length>0) && (
+        <div className="sticky top-0 z-40 bg-slate-950/95 text-white backdrop-blur">
+          <div className="mx-auto max-w-7xl px-4 py-2 flex items-center gap-3 overflow-hidden">
+            <span className="shrink-0 rounded-full bg-emerald-500/20 text-emerald-300 px-2 py-0.5 text-[10px] font-semibold">AKSIYA</span>
+            <div className="marquee whitespace-nowrap text-xs sm:text-sm text-slate-100">
+              <span className="mr-8">{banner || "Zebo Market — eng yaxshi takliflar"}</span>
+              {promos.map((p:any)=> (
+                <span key={p.id} className="mr-8">🔥 {p.shop_name ? p.shop_name + ": " : ""}{p.title}{p.discount_percent ? ` (-${p.discount_percent}%)` : ""}</span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
       {/* Top bar */}
       <div className="sticky top-0 z-30 border-b border-black/5 bg-white/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">

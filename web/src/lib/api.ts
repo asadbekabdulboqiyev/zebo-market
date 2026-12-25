@@ -83,3 +83,10 @@ export function tgContactLink(phone: Phone): string {
   if (phone.owner_tg_username) return `https://t.me/${phone.owner_tg_username}`;
   return `tg://user?id=${phone.owner_tg_id}`;
 }
+
+export async function fetchPromotions(): Promise<any[]> {
+  try { const data = await apiFetch<{items:any[]}>("/promotions"); return data.items||[]; } catch { return []; }
+}
+export async function fetchSettings(): Promise<any> {
+  try { return await apiFetch<any>("/settings"); } catch { return {banner_text:"", ticker_enabled:false}; }
+}

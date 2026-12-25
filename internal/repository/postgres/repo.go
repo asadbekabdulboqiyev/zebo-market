@@ -67,7 +67,7 @@ func (r *Repo) GetShopByID(ctx context.Context, id int64) (*domain.Shop, error) 
 }
 
 func (r *Repo) ListShops(ctx context.Context, mallSlug string) ([]domain.Shop, error) {
-	q := shopSelect() + ` WHERE m.is_active=TRUE`
+	q := shopSelect() + ` WHERE m.is_active=TRUE AND s.is_blocked=FALSE`
 	args := []any{}
 	if mallSlug != "" {
 		args = append(args, mallSlug)
@@ -231,7 +231,7 @@ func (r *Repo) SearchPhones(ctx context.Context, f domain.SearchFilter) ([]domai
 		f.Offset = 0
 	}
 	args := []any{}
-	where := []string{"p.status = 'ACTIVE'"}
+	where := []string{"p.status = 'ACTIVE'", "s.is_blocked = FALSE"}
 	add := func(cond string, val any) {
 		args = append(args, val)
 		where = append(where, fmt.Sprintf(cond, len(args)))

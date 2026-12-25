@@ -58,6 +58,8 @@ func (s *Server) Router() http.Handler {
 		r.Get("/phones", s.handleSearchPhones)
 		r.Get("/phones/{id}", s.handleGetPhone)
 		r.Post("/search/log", s.handleSearchLog)
+		r.Get("/promotions", s.handlePromotions)
+		r.Get("/settings", s.handleSettings)
 
 		// Authenticated endpoints
 		r.Group(func(r chi.Router) {
@@ -315,3 +317,15 @@ func httpError(w http.ResponseWriter, status int, msg string) {
 
 // Unused but handy for handlers that need ctx
 var _ = context.Background
+
+func (s *Server) handlePromotions(w http.ResponseWriter, r *http.Request) {
+	items, err := s.Repo.ListPromotions(r.Context())
+	if err != nil { httpError(w, 500, err.Error()); return }
+	writeJSON(w, 200, map[string]any{"items": items})
+}
+
+func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
+	banner := s.Repo.GetSetting(r.Context(), "banner_text", "Zebo Market — telefon narxlari bir joyda")
+	ticker := s.Repo.GetSetting(r.Context(), "ticker_enabled", "1")
+	writeJSON(w, 200, map[string]any{"banner_text": banner, "ticker_enabled": ticker == "1"})
+}
