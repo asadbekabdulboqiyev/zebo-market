@@ -319,6 +319,26 @@ export default function HomePage() {
           </div>
         </section>
 
+        {/* New arrivals */}
+        {!showSavedOnly && items.length > 0 && (
+          <section className="mt-6">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-semibold tracking-tight">Yangi kelganlar</h2>
+                <p className="mt-1 text-sm text-slate-500">Oxirgi qo'shilgan e'lonlar</p>
+              </div>
+              <button onClick={()=>{ set("sort","newest"); document.getElementById('phones')?.scrollIntoView({behavior:'smooth'}); }} className="text-sm font-medium text-slate-700 underline underline-offset-4">Hammasi</button>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
+              {[...items].sort((a:any,b:any)=> (new Date(b.created_at||0).getTime() - new Date(a.created_at||0).getTime())).slice(0,4).map((p)=>(
+                <button key={`new-${p.id}`} onClick={() => { haptic("light"); setSelected(p); }} className="text-left">
+                  <ProductCard phone={p} />
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* Promo banners */}
         {(promos.length>0 || banner) && (
           <section className="mt-6 grid gap-3 lg:grid-cols-3">
@@ -540,6 +560,22 @@ export default function HomePage() {
           </div>
         </section>
 
+        <section className="mt-10 grid gap-3 lg:grid-cols-3">
+          <div className="rounded-3xl bg-white p-6 ring-1 ring-black/5 shadow-sm">
+            <div className="text-sm font-semibold text-slate-900">Real do'konlar</div>
+            <p className="mt-2 text-sm leading-6 text-slate-600">E'lonlar Zebo bozori do'konlari bilan bog'langan. Joyini ko'rib, tekshirib olishingiz mumkin.</p>
+          </div>
+          <div className="rounded-3xl bg-white p-6 ring-1 ring-black/5 shadow-sm">
+            <div className="text-sm font-semibold text-slate-900">Tez qaror</div>
+            <p className="mt-2 text-sm leading-6 text-slate-600">Narx, xotira, batareya va holat bir joyda. Keraksiz qo'ng'iroqlarsiz oldindan tanlang.</p>
+          </div>
+          <div className="rounded-3xl bg-slate-900 p-6 text-white shadow-sm">
+            <div className="text-sm font-semibold">Do'konmisiz?</div>
+            <p className="mt-2 text-sm leading-6 text-white/75">Telefonlaringizni joylang, mijozlar sizni topasin.</p>
+            <a href="https://t.me/zebomarket_bot" target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900">Botga kirish</a>
+          </div>
+        </section>
+
         {/* Footer */}
         <footer className="mt-12 rounded-[28px] bg-white p-6 sm:p-8 ring-1 ring-black/5 shadow-sm">
           <div className="grid gap-8 md:grid-cols-4">
@@ -758,6 +794,7 @@ function ProductCard({ phone: p }: { phone: Phone }) {
       <div className="absolute left-3 top-3 z-10 flex gap-2">
         {p.is_vip && <div className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800 shadow-sm">TOP</div>}
         {p.condition === "NEW" && <div className="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 shadow-sm">Yangi</div>}
+        {(p as any).discount_percent ? <div className="rounded-full bg-rose-500 px-2.5 py-1 text-[11px] font-semibold text-white shadow-sm">-{(p as any).discount_percent}%</div> : null}
       </div>
       <button onClick={toggleSave} aria-label="Saqlash" className={`absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full backdrop-blur ring-1 transition ${saved ? "bg-rose-500 text-white ring-rose-500" : "bg-white/90 text-slate-600 ring-black/10 hover:bg-white"}`}>
         <svg className="w-4 h-4" viewBox="0 0 24 24" fill={saved?"currentColor":"none"} stroke="currentColor" strokeWidth="1.8"><path d="M12 21s-7-4.4-9.3-8.1C.8 9.8 1.3 6.8 3.4 4.7 5.6 2.4 9.2 2.2 11.6 4.2c.2.1.3.3.4.4.1-.1.2-.3.4-.4 2.4-2 6-1.8 8.2.5 2.1 2.1 2.6 5.1.7 8.2C19 16.6 12 21 12 21z"/></svg>
@@ -878,9 +915,17 @@ function DetailSheet({ phone: p, onClose }: { phone: Phone; onClose: () => void 
             </div>
 
             <div className="mt-5 rounded-3xl bg-white p-5 ring-1 ring-black/5">
-              <div className="text-sm text-slate-500">Narx</div>
-              <div className="mt-1 text-3xl font-bold text-slate-900">{formatUZS(p.price_uzs)}</div>
-              {p.price_usd ? <div className="mt-1 text-sm text-slate-500">{formatUSD(p.price_usd)}</div> : null}
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="text-sm text-slate-500">Narx</div>
+                  <div className="mt-1 text-3xl font-bold text-slate-900">{formatUZS(p.price_uzs)}</div>
+                  {p.price_usd ? <div className="mt-1 text-sm text-slate-500">{formatUSD(p.price_usd)}</div> : null}
+                </div>
+                <div className="rounded-2xl bg-emerald-50 px-3 py-2 text-right">
+                  <div className="text-[11px] text-emerald-700">Mavjud</div>
+                  <div className="text-sm font-semibold text-emerald-800">Bog'lanish mumkin</div>
+                </div>
+              </div>
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-3">
