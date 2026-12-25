@@ -1,6 +1,14 @@
 import type { Mall, Phone, SearchFilters, SearchResponse, Shop } from "@/types";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080/api/v1";
+function getApiBase(): string {
+  if (typeof window !== "undefined") {
+    const qp = new URLSearchParams(window.location.search).get("api");
+    const ls = window.localStorage.getItem("zebo_api");
+    if (qp) { window.localStorage.setItem("zebo_api", qp); return qp.replace(/\/+$/, ""); }
+    if (ls) return ls.replace(/\/+$/, "");
+  }
+  return (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080/api/v1").replace(/\/+$/, "");
+}
 
 export function getInitData(): string {
   if (typeof window === "undefined") return "";
@@ -13,7 +21,7 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   headers.set("Content-Type", "application/json");
   const initData = getInitData();
   if (initData) headers.set("Authorization", `tma ${initData}`);
-  const res = await fetch(`${API_BASE}${path}`, { ...init, headers, cache: "no-store" });
+  const res = await fetch(`${getApiBase()}${path}`, { ...init, headers, cache: "no-store" });
   if (!res.ok) {
     const text = await res.text();
     throw new Error(text || `HTTP ${res.status}`);
