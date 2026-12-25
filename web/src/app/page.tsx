@@ -95,6 +95,8 @@ export default function HomePage() {
       if (q || brand || mall) setFilters(f=>({...f, q, brand, mall}));
       const pid = sp.get('phone');
       if (pid) { fetchPhone(Number(pid)).then(d=>{ if(d && d.id) setSelected(d); }).catch(()=>{}); }
+      const sid = sp.get('shop');
+      if (sid) { fetchShopPhones(Number(sid)).then(d=>{ if(d?.shop) { setSelectedShop(d.shop); setShopPhones(d.items||[]); } }).catch(()=>{}); }
     } catch {}
   }, []);
   const effectiveFilters = useMemo(() => ({ ...filters, q: debouncedQ }), [filters, debouncedQ]);
@@ -776,8 +778,10 @@ function DetailSheet({ phone: p, onClose }: { phone: Phone; onClose: () => void 
               </form>
             )}
             {msg && <div className="mt-3 rounded-xl bg-slate-100 p-3 text-sm text-slate-700">{msg}</div>}
+            <button onClick={async()=>{ try{ const url = window.location.origin + window.location.pathname + '?phone=' + p.id; await navigator.clipboard.writeText(url); setMsg("Havola nusxalandi"); }catch{ setMsg("Havolani nusxalab bo'lmadi"); } }} className="mt-3 w-full rounded-2xl bg-white px-4 py-3 text-center text-sm font-medium text-slate-700 ring-1 ring-black/10 hover:bg-slate-50">Havolani nusxalash</button>
 
             <p className="mt-4 text-xs leading-5 text-slate-500">E'lon ma'lumotlari sotuvchi tomonidan taqdim etilgan. Xarid oldidan qurilmani joyida tekshirish tavsiya etiladi.</p>
+            <a href="https://t.me/zebomarket_bot" target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs text-slate-400 underline underline-offset-4">Muammo haqida xabar berish</a>
           </div>
         </div>
       </div>
