@@ -395,6 +395,12 @@ func (h *Handler) handleCallback(ctx context.Context, cb *CallbackQuery) {
 	case strings.HasPrefix(data, "vip:"):
 		id, _ := strconv.ParseInt(strings.TrimPrefix(data, "vip:"), 10, 64)
 		h.handleVIP(ctx, cb, id)
+	case strings.HasPrefix(data, "order_accept:"):
+		id, _ := strconv.ParseInt(strings.TrimPrefix(data, "order_accept:"), 10, 64)
+		h.handleOrderDecision(ctx, cb, id, "ACCEPTED")
+	case strings.HasPrefix(data, "order_reject:"):
+		id, _ := strconv.ParseInt(strings.TrimPrefix(data, "order_reject:"), 10, 64)
+		h.handleOrderDecision(ctx, cb, id, "REJECTED")
 	default:
 		_ = h.Bot.AnswerCallback(ctx, cb.ID, "Noma'lum amal")
 	}
@@ -484,6 +490,27 @@ func (h *Handler) handlePriceInput(ctx context.Context, m *Message, st sellerSta
 		return
 	}
 	_ = h.Bot.SendMessage(ctx, m.Chat.ID, fmt.Sprintf("✅ Narx yangilandi: %.0f$ (%.0f so'm)", usd, uzs), nil)
+}
+
+func (h *Handler) handleOrderDecision(ctx context.Context, cb *CallbackQuery, orderID int64, status string) {
+	u, err := h.Repo.GetUserByTelegramID(ctx, cb.From.ID)
+	if err != nil || u == nil { _ = h.Bot.AnswerCallback(ctx, cb.ID, "Avval /start"); return }
+	shop, err := h.Repo.GetShopByOwner(ctx, u.ID)
+	if err != nil || shop == nil { _ = h.Bot.AnswerCallback(ctx, cb.ID, "Do'kon topilmadi"); return }
+	order, err := h.Repo.GetOrderByID(ctx, orderID)
+	if err != nil || order == nil || order.ShopID != shop.ID { _ = h.Bot.AnswerCallback(ctx, cb.ID, "Buyurtma topilmadi"); return }
+	if err := h.Repo.UpdateOrderStatus(ctx, orderID, shop.ID, status); err != nil { _ = h.Bot.AnswerCallback(ctx, cb.ID, "Xatolik"); return }
+	label := "✅ Qabul qilindi"
+	if status == "REJECTED" { label = "❌ Bekor qilindi" }
+	_ = h.Bot.AnswerCallback(ctx, cb.ID, label)
+	if cb.Message != nil {
+		_ = h.Bot.EditMessageText(ctx, cb.Message.Chat.ID, cb.Message.MessageID, cb.Message.Text+"\n\n"+label, nil)
+	}
+	// notify buyer if tg id known
+	if order.BuyerTgID != 0 {
+		msg := fmt.Sprintf("%s\n\nBuyurtma #%d holati: %s", label, order.ID, status)
+		_ = h.Bot.SendMessage(ctx, order.BuyerTgID, msg, nil)
+	}
 }
 
 func (h *Handler) handleVIP(ctx context.Context, cb *CallbackQuery, phoneID int64) {

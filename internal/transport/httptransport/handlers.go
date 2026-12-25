@@ -363,7 +363,16 @@ func (s *Server) handleCreateOrder(w http.ResponseWriter, r *http.Request) {
 		oc, err := s.Repo.GetOrderContext(ctx, o.ID)
 		if err != nil || oc == nil || oc.OwnerTgID == 0 { return }
 		msg := fmt.Sprintf("🛒 <b>Yangi buyurtma/bron!</b>\n\n📱 %s %s\n👤 %s\n📞 %s\n📝 %s\n\nBuyurtma #%d", oc.Brand, oc.Model, o.BuyerName, o.BuyerPhone, o.Note, o.ID)
-		payload := map[string]any{"chat_id": oc.OwnerTgID, "text": msg, "parse_mode":"HTML"}
+		payload := map[string]any{
+			"chat_id": oc.OwnerTgID,
+			"text": msg,
+			"parse_mode":"HTML",
+			"reply_markup": map[string]any{
+				"inline_keyboard": []any{
+					[]any{map[string]any{"text":"✅ Qabul qilish","callback_data":fmt.Sprintf("order_accept:%d", o.ID)}, map[string]any{"text":"❌ Bekor","callback_data":fmt.Sprintf("order_reject:%d", o.ID)}},
+				},
+			},
+		}
 		b, _ := json.Marshal(payload)
 		_, _ = http.Post("https://api.telegram.org/bot"+s.BotToken+"/sendMessage", "application/json", strings.NewReader(string(b)))
 	}()

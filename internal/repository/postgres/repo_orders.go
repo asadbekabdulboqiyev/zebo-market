@@ -45,6 +45,19 @@ func (r *Repo) GetOrderContext(ctx context.Context, orderID int64) (*OrderContex
 	return &c, nil
 }
 
+func (r *Repo) UpdateOrderStatus(ctx context.Context, orderID, shopID int64, status string) error {
+	_, err := r.Pool.Exec(ctx, `UPDATE orders SET status=$3 WHERE id=$1 AND shop_id=$2`, orderID, shopID, status)
+	return err
+}
+
+func (r *Repo) GetOrderByID(ctx context.Context, orderID int64) (*Order, error) {
+	var o Order
+	err := r.Pool.QueryRow(ctx, `SELECT id, phone_id, shop_id, buyer_user_id, coalesce(buyer_name,''), coalesce(buyer_phone,''), coalesce(buyer_tg_id,0), coalesce(note,''), status, created_at::text FROM orders WHERE id=$1`, orderID).
+		Scan(&o.ID,&o.PhoneID,&o.ShopID,&o.BuyerUserID,&o.BuyerName,&o.BuyerPhone,&o.BuyerTgID,&o.Note,&o.Status,&o.CreatedAt)
+	if err != nil { return nil, err }
+	return &o, nil
+}
+
 func (r *Repo) ListShopOrders(ctx context.Context, shopID int64, limit int) ([]Order, error) {
 	if limit <= 0 { limit = 50 }
 	rows, err := r.Pool.Query(ctx, `SELECT id, phone_id, shop_id, buyer_user_id, coalesce(buyer_name,''), coalesce(buyer_phone,''), coalesce(buyer_tg_id,0), coalesce(note,''), status, created_at::text FROM orders WHERE shop_id=$1 ORDER BY id DESC LIMIT $2`, shopID, limit)
