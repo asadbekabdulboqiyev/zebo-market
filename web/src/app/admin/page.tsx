@@ -14,19 +14,29 @@ export default function AdminPage() {
   const [stats, setStats] = useState<any>(null);
   const [reports, setReports] = useState<any[]>([]);
   const [audit, setAudit] = useState<any[]>([]);
+  const [orders, setOrders] = useState<any[]>([]);
+  const [shops, setShops] = useState<any[]>([]);
   const [err, setErr] = useState("");
   const [code, setCode] = useState("");
   const [authed, setAuthed] = useState(false);
+  const [tab, setTab] = useState<'reports'|'orders'|'shops'|'audit'>('reports');
 
   async function load(useCode?: string) {
     try {
       setErr("");
-      const [s, r, a] = await Promise.all([adminFetch('/admin/stats', {}, useCode), adminFetch('/admin/reports', {}, useCode), adminFetch('/admin/audit', {}, useCode)]);
-      setStats(s); setReports(r.items||[]); setAudit(a.items||[]);
+      const c = useCode ?? code;
+      const [s, r, a, o, sh] = await Promise.all([
+        adminFetch('/admin/stats', {}, c),
+        adminFetch('/admin/reports', {}, c),
+        adminFetch('/admin/audit', {}, c),
+        adminFetch('/admin/orders', {}, c),
+        adminFetch('/admin/shops', {}, c),
+      ]);
+      setStats(s); setReports(r.items||[]); setAudit(a.items||[]); setOrders(o.items||[]); setShops(sh.items||[]);
       setAuthed(true);
     } catch(e:any) {
       setAuthed(false);
-      setErr(e.message?.includes('forbidden') ? 'Admin kod kiriting' : (e.message || 'Xatolik'));
+      setErr(String(e.message||'').includes('forbidden') ? 'Admin kod kiriting' : (e.message || 'Xatolik'));
     }
   }
 
@@ -39,8 +49,11 @@ export default function AdminPage() {
   }
 
   async function setReportStatus(id:number, status:string) {
-    await adminFetch(`/admin/reports/${id}/status`, {method:'POST', body: JSON.stringify({status})}, code);
-    load(code);
+    await adminFetch(`/admin/reports/${id}/status`, {method:'POST', body: JSON.stringify({status})}, code); load(code);
+  }
+  async function toggleShop(shop:any) {
+    const path = shop.is_blocked ? `/admin/shops/${shop.id}/unblock` : `/admin/shops/${shop.id}/block`;
+    await adminFetch(path, {method:'POST'}, code); load(code);
   }
 
   if (!authed) {
@@ -64,11 +77,11 @@ export default function AdminPage() {
         <div className="flex items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold">Zebo Admin</h1>
-            <p className="text-sm text-slate-500">Stats, shikoyatlar, audit</p>
+            <p className="text-sm text-slate-500">Boshqaruv paneli</p>
           </div>
           <div className="flex gap-2">
+            <button onClick={()=>load(code)} className="rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-black/5">Yangilash</button>
             <button onClick={()=>{ localStorage.removeItem('zebo_admin_code'); setAuthed(false); setCode(''); }} className="rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-black/5">Chiqish</button>
-            <a href="/" className="rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-black/5">Bosh sahifa</a>
           </div>
         </div>
 
@@ -78,9 +91,14 @@ export default function AdminPage() {
           )) : [1,2,3,4].map(i=><div key={i} className="h-20 animate-pulse rounded-2xl bg-white ring-1 ring-black/5"/>)}
         </div>
 
-        <section className="mt-6 rounded-3xl bg-white p-5 ring-1 ring-black/5">
-          <div className="flex items-center justify-between"><h2 className="font-semibold">Shikoyatlar</h2><button onClick={()=>load(code)} className="text-sm text-slate-500">Yangilash</button></div>
-          <div className="mt-4 space-y-3">
+        <div className="mt-6 flex gap-2 overflow-x-auto">
+          {([['reports','Shikoyatlar'],['orders','Buyurtmalar'],['shops','Do\'konlar'],['audit','Audit']] as const).map(([k,l])=> (
+            <button key={k} onClick={()=>setTab(k)} className={`rounded-xl px-4 py-2 text-sm font-medium ${tab===k?'bg-slate-900 text-white':'bg-white ring-1 ring-black/5'}`}>{l}</button>
+          ))}
+        </div>
+
+        {tab==='reports' && <section className="mt-4 rounded-3xl bg-white p-5 ring-1 ring-black/5">
+          <div className="space-y-3">
             {reports.map((r:any)=>(
               <div key={r.id} className="rounded-2xl border p-3 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -96,11 +114,38 @@ export default function AdminPage() {
             ))}
             {reports.length===0 && <div className="text-sm text-slate-500">Shikoyatlar yo'q.</div>}
           </div>
-        </section>
+        </section>}
 
-        <section className="mt-6 rounded-3xl bg-white p-5 ring-1 ring-black/5">
-          <h2 className="font-semibold">Audit log</h2>
-          <div className="mt-4 overflow-auto">
+        {tab==='orders' && <section className="mt-4 rounded-3xl bg-white p-5 ring-1 ring-black/5">
+          <div className="space-y-3">
+            {orders.map((o:any)=>(
+              <div key={o.id} className="rounded-2xl border p-3 text-sm">
+                <div className="flex items-center justify-between gap-2"><div className="font-medium">#{o.id} • {o.brand} {o.model}</div><span className="text-xs rounded-full bg-slate-100 px-2 py-0.5">{o.status}</span></div>
+                <div className="mt-1 text-xs text-slate-500">{o.shop_name} • {o.buyer_name} {o.buyer_phone}</div>
+                {o.note && <div className="mt-1 text-xs text-slate-500">{o.note}</div>}
+              </div>
+            ))}
+            {orders.length===0 && <div className="text-sm text-slate-500">Buyurtmalar yo'q.</div>}
+          </div>
+        </section>}
+
+        {tab==='shops' && <section className="mt-4 rounded-3xl bg-white p-5 ring-1 ring-black/5">
+          <div className="space-y-3">
+            {shops.map((s:any)=>(
+              <div key={s.id} className="rounded-2xl border p-3 text-sm flex items-center justify-between gap-3">
+                <div>
+                  <div className="font-medium">{s.shop_name} <span className="text-slate-400">#{s.shop_number}</span></div>
+                  <div className="text-xs text-slate-500">{s.mall_name} • {s.phone_number || 'tel yo\'q'} • {s.active_listings} ta e'lon • {s.subscription_tier || 'FREE'}</div>
+                </div>
+                <button onClick={()=>toggleShop(s)} className={`rounded-lg px-3 py-2 text-xs font-medium ${s.is_blocked?'bg-emerald-50 text-emerald-700':'bg-rose-50 text-rose-700'}`}>{s.is_blocked?'Blokdan chiqarish':'Bloklash'}</button>
+              </div>
+            ))}
+            {shops.length===0 && <div className="text-sm text-slate-500">Do'konlar yo'q.</div>}
+          </div>
+        </section>}
+
+        {tab==='audit' && <section className="mt-4 rounded-3xl bg-white p-5 ring-1 ring-black/5">
+          <div className="overflow-auto">
             <table className="min-w-full text-xs">
               <thead><tr className="text-left text-slate-500"><th className="p-2">Vaqt</th><th className="p-2">Actor</th><th className="p-2">Action</th><th className="p-2">Entity</th><th className="p-2">Meta</th></tr></thead>
               <tbody>
@@ -109,7 +154,7 @@ export default function AdminPage() {
             </table>
             {audit.length===0 && <div className="text-sm text-slate-500 mt-2">Audit yo'q.</div>}
           </div>
-        </section>
+        </section>}
       </div>
     </main>
   );

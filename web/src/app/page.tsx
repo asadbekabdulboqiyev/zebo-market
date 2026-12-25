@@ -64,6 +64,7 @@ export default function HomePage() {
   const [items, setItems] = useState<Phone[]>([]);
   const [total, setTotal] = useState(0);
   const [visibleCount, setVisibleCount] = useState(24);
+  const [showSavedOnly, setShowSavedOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
@@ -280,6 +281,7 @@ export default function HomePage() {
             >
               Barchasi
             </button>
+            <button onClick={()=>setShowSavedOnly(v=>!v)} className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition ${showSavedOnly ? "bg-emerald-600 text-white" : "bg-white text-slate-700 ring-1 ring-black/5 hover:bg-slate-50"}`}>Saqlanganlar</button>
             {brands.slice(0, 10).map((b) => (
               <button
                 key={b}
@@ -360,7 +362,7 @@ export default function HomePage() {
         ) : (
           <>
           <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            {items.slice(0, visibleCount).map((p) => (
+            {(showSavedOnly ? items.filter((x:any)=>{ try { return (JSON.parse(localStorage.getItem("zebo_saved")||"[]") as number[]).includes(x.id);} catch { return false; } }) : items).slice(0, visibleCount).map((p) => (
               <button key={p.id} onClick={() => { haptic("light"); setSelected(p); }} className="text-left">
                 <ProductCard phone={p} />
               </button>
@@ -700,6 +702,9 @@ function DetailSheet({ phone: p, onClose }: { phone: Phone; onClose: () => void 
   const [showReport, setShowReport] = useState(false);
   const [reportReason, setReportReason] = useState("Narx noto'g'ri");
   const [reportDetails, setReportDetails] = useState("");
+  const [saved, setSaved] = useState(false);
+  useEffect(()=>{ try{ const ids = JSON.parse(localStorage.getItem("zebo_saved")||"[]"); setSaved(ids.includes(p.id)); }catch{} },[p.id]);
+  function toggleSave(){ try{ const ids = JSON.parse(localStorage.getItem("zebo_saved")||"[]"); const next = ids.includes(p.id)? ids.filter((x:number)=>x!==p.id): [...ids,p.id]; localStorage.setItem("zebo_saved", JSON.stringify(next)); setSaved(next.includes(p.id)); }catch{} }
 
   async function submitOrder(e:any){
     e.preventDefault();
@@ -801,7 +806,10 @@ function DetailSheet({ phone: p, onClose }: { phone: Phone; onClose: () => void 
               </form>
             )}
             {msg && <div className="mt-3 rounded-xl bg-slate-100 p-3 text-sm text-slate-700">{msg}</div>}
-            <button onClick={async()=>{ try{ const url = window.location.origin + '/phone?id=' + p.id; await navigator.clipboard.writeText(url); setMsg("Havola nusxalandi"); }catch{ setMsg("Havolani nusxalab bo'lmadi"); } }} className="mt-3 w-full rounded-2xl bg-white px-4 py-3 text-center text-sm font-medium text-slate-700 ring-1 ring-black/10 hover:bg-slate-50">Havolani nusxalash</button>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <button onClick={toggleSave} className="rounded-2xl bg-white px-4 py-3 text-center text-sm font-medium text-slate-700 ring-1 ring-black/10 hover:bg-slate-50">{saved ? "Saqlandi" : "Saqlab qo'yish"}</button>
+              <button onClick={async()=>{ try{ const url = window.location.origin + '/phone?id=' + p.id; await navigator.clipboard.writeText(url); setMsg("Havola nusxalandi"); }catch{ setMsg("Havolani nusxalab bo'lmadi"); } }} className="rounded-2xl bg-white px-4 py-3 text-center text-sm font-medium text-slate-700 ring-1 ring-black/10 hover:bg-slate-50">Havolani nusxalash</button>
+            </div>
 
             <p className="mt-4 text-xs leading-5 text-slate-500">E'lon ma'lumotlari sotuvchi tomonidan taqdim etilgan. Xarid oldidan qurilmani joyida tekshirish tavsiya etiladi.</p>
             <button onClick={()=>setShowReport(v=>!v)} className="mt-2 inline-block text-xs text-slate-500 underline underline-offset-4">E'lon haqida shikoyat qilish</button>

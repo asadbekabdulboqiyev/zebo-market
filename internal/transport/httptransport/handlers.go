@@ -97,6 +97,10 @@ func (s *Server) Router() http.Handler {
 			r.Get("/admin/reports", s.handleAdminReports)
 			r.Post("/admin/reports/{id}/status", s.handleAdminReportStatus)
 			r.Get("/admin/audit", s.handleAdminAudit)
+			r.Get("/admin/orders", s.handleAdminOrders)
+			r.Get("/admin/shops", s.handleAdminShops)
+			r.Post("/admin/shops/{id}/block", s.handleAdminBlockShop)
+			r.Post("/admin/shops/{id}/unblock", s.handleAdminUnblockShop)
 		})
 	})
 
@@ -351,6 +355,46 @@ func (s *Server) handleAdminReportStatus(w http.ResponseWriter, r *http.Request)
 	var actor int64
 	if initData := InitDataFromContext(r.Context()); initData != nil { actor = initData.User.ID }
 	s.Repo.AddAudit(r.Context(), actor, "report_status", "report", id, map[string]any{"status":status})
+	writeJSON(w,200,map[string]any{"ok":true})
+}
+
+func (s *Server) handleAdminOrders(w http.ResponseWriter, r *http.Request) {
+	if !s.adminAllowed(r) { httpError(w,403,"forbidden"); return }
+	rows, err := s.Repo.Pool.Query(r.Context(), `SELECT o.id, o.phone_id, o.shop_id, coalesce(o.buyer_name,''), coalesce(o.buyer_phone,''), coalesce(o.note,''), o.status, o.created_at::text, coalesce(s.shop_name,''), coalesce(p.brand,''), coalesce(p.model,'') FROM orders o LEFT JOIN shops s ON s.id=o.shop_id LEFT JOIN phones p ON p.id=o.phone_id ORDER BY o.id DESC LIMIT 100`)
+	if err != nil { httpError(w,500,err.Error()); return }
+	defer rows.Close()
+	type O struct { ID int64 `json:"id"`; PhoneID int64 `json:"phone_id"`; ShopID int64 `json:"shop_id"`; BuyerName string `json:"buyer_name"`; BuyerPhone string `json:"buyer_phone"`; Note string `json:"note"`; Status string `json:"status"`; CreatedAt string `json:"created_at"`; ShopName string `json:"shop_name"`; Brand string `json:"brand"`; Model string `json:"model"` }
+	var out []O
+	for rows.Next() { var o O; if err:=rows.Scan(&o.ID,&o.PhoneID,&o.ShopID,&o.BuyerName,&o.BuyerPhone,&o.Note,&o.Status,&o.CreatedAt,&o.ShopName,&o.Brand,&o.Model); err!=nil { httpError(w,500,err.Error()); return }; out=append(out,o) }
+	writeJSON(w,200,map[string]any{"items":out})
+}
+
+func (s *Server) handleAdminShops(w http.ResponseWriter, r *http.Request) {
+	if !s.adminAllowed(r) { httpError(w,403,"forbidden"); return }
+	rows, err := s.Repo.Pool.Query(r.Context(), `SELECT s.id, s.shop_name, coalesce(s.phone_number,''), coalesce(m.name,''), s.shop_number, s.is_blocked, coalesce(s.subscription_tier,''), (SELECT count(*) FROM phones p WHERE p.shop_id=s.id AND p.status='ACTIVE') FROM shops s JOIN malls m ON m.id=s.mall_id ORDER BY s.id DESC LIMIT 200`)
+	if err != nil { httpError(w,500,err.Error()); return }
+	defer rows.Close()
+	type S struct { ID int64 `json:"id"`; ShopName string `json:"shop_name"`; Phone string `json:"phone_number"`; Mall string `json:"mall_name"`; ShopNumber int `json:"shop_number"`; IsBlocked bool `json:"is_blocked"`; Tier string `json:"subscription_tier"`; ActiveListings int `json:"active_listings"` }
+	var out []S
+	for rows.Next() { var x S; if err:=rows.Scan(&x.ID,&x.ShopName,&x.Phone,&x.Mall,&x.ShopNumber,&x.IsBlocked,&x.Tier,&x.ActiveListings); err!=nil { httpError(w,500,err.Error()); return }; out=append(out,x) }
+	writeJSON(w,200,map[string]any{"items":out})
+}
+
+func (s *Server) handleAdminBlockShop(w http.ResponseWriter, r *http.Request) {
+	if !s.adminAllowed(r) { httpError(w,403,"forbidden"); return }
+	id,_ := strconv.ParseInt(chi.URLParam(r,"id"),10,64)
+	_, err := s.Repo.Pool.Exec(r.Context(), `UPDATE shops SET is_blocked=true, updated_at=NOW() WHERE id=$1`, id)
+	if err != nil { httpError(w,500,err.Error()); return }
+	s.Repo.AddAudit(r.Context(),0,"shop_block","shop",id,nil)
+	writeJSON(w,200,map[string]any{"ok":true})
+}
+
+func (s *Server) handleAdminUnblockShop(w http.ResponseWriter, r *http.Request) {
+	if !s.adminAllowed(r) { httpError(w,403,"forbidden"); return }
+	id,_ := strconv.ParseInt(chi.URLParam(r,"id"),10,64)
+	_, err := s.Repo.Pool.Exec(r.Context(), `UPDATE shops SET is_blocked=false, updated_at=NOW() WHERE id=$1`, id)
+	if err != nil { httpError(w,500,err.Error()); return }
+	s.Repo.AddAudit(r.Context(),0,"shop_unblock","shop",id,nil)
 	writeJSON(w,200,map[string]any{"ok":true})
 }
 
