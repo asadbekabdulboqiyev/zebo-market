@@ -1,0 +1,14 @@
+name: Keep Alive
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping API
+        run: |
+          curl -fsS https://zebo-market.onrender.com/health || true
+          curl -fsS https://zebo-api-proxy.jyhbd2yc9p.workers.dev/health || true
