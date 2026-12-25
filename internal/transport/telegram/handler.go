@@ -817,7 +817,11 @@ func (h *Handler) handleAdminShopDetail(ctx context.Context, m *Message) {
 	var b strings.Builder
 	b.WriteString(fmt.Sprintf("🏪 <b>%s</b> (#%d)\nMall: %s\nTel: %s\nIsh vaqti: %s\nMap: %s\n\n", s.ShopName, s.ID, s.MallName, s.PhoneNumber, s.WorkingHours, s.MapURL))
 	for _, p := range phones {
-		b.WriteString(fmt.Sprintf("• #%d %s %s %dGB — $%.0f (%s)\n", p.ID, p.Brand, p.Model, p.StorageGB, p.PriceUSD, p.Status))
+		gb := 0
+		if p.StorageGB != nil { gb = *p.StorageGB }
+		price := 0.0
+		if p.PriceUSD != nil { price = *p.PriceUSD }
+		b.WriteString(fmt.Sprintf("• #%d %s %s %dGB — $%.0f (%s)\n", p.ID, p.Brand, p.Model, gb, price, p.Status))
 	}
 	_ = h.Bot.SendMessage(ctx, m.Chat.ID, b.String(), nil)
 }
@@ -829,7 +833,9 @@ func (h *Handler) handleAdminRecentPhones(ctx context.Context, m *Message) {
 	var b strings.Builder
 	b.WriteString("📱 <b>Oxirgi telefonlar</b>\n\n")
 	for _, p := range items {
-		b.WriteString(fmt.Sprintf("#%d %s %s — $%.0f | %s | %s\n", p.ID, p.Brand, p.Model, p.PriceUSD, p.ShopName, p.Status))
+		price := 0.0
+		if p.PriceUSD != nil { price = *p.PriceUSD }
+		b.WriteString(fmt.Sprintf("#%d %s %s — $%.0f | %s | %s\n", p.ID, p.Brand, p.Model, price, p.ShopName, p.Status))
 	}
 	_ = h.Bot.SendMessage(ctx, m.Chat.ID, b.String(), nil)
 }
