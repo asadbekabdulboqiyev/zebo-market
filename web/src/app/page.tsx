@@ -182,20 +182,17 @@ export default function HomePage() {
 
       <div className="mx-auto max-w-7xl px-4 pb-20 pt-5 sm:px-6 sm:pt-8">
         {/* Hero */}
-        <section className="overflow-hidden rounded-[28px] bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white shadow-[0_20px_60px_rgba(15,23,42,0.18)]">
-          <div className="grid gap-6 px-5 py-6 sm:px-8 sm:py-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-end">
+        <section className="overflow-hidden rounded-[24px] bg-gradient-to-br from-[#0B1220] via-[#13233A] to-[#0B1220] text-white shadow-sm">
+          <div className="grid gap-5 px-4 py-5 sm:px-7 sm:py-7 lg:grid-cols-[1.2fr_0.8fr] lg:items-end">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs text-white/90">
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] text-white/85">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
-                Jonli narxlar • Real do‘konlar
+                Jonli narxlar • Ishonchli do‘konlar
               </div>
-              <h1 className="mt-4 max-w-2xl text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
-                Telefon topish endi oson.
-                <span className="block text-white/75">Zebo bozoridagi narxlarni bir joyda solishtiring.</span>
+              <h1 className="mt-3 max-w-2xl text-2xl font-bold tracking-tight sm:text-4xl">
+                Telefon toping. Narxni solishtiring.
+                <span className="block text-white/70 text-[0.85em] mt-1">Zebo bozori — bitta qulay vitrina.</span>
               </h1>
-              <p className="mt-4 max-w-xl text-sm leading-6 text-white/75 sm:text-base">
-                Yangi va ishlatilgan telefonlar, batareya holati, karobka/dok va do‘kon manzili — hammasi bitta sahifada. Ro‘yxatdan o‘tish shart emas.
-              </p>
 
               {/* Search */}
               <div className="mt-6 rounded-2xl bg-white p-2 shadow-lg">
@@ -304,6 +301,22 @@ export default function HomePage() {
             Xatolik: {error}
           </div>
         )}
+
+        {/* Brands */}
+        <section className="mt-6" id="brands">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-base sm:text-lg font-semibold tracking-tight">Brendlar</h2>
+            <button onClick={resetFilters} className="text-xs text-slate-500">Tozalash</button>
+          </div>
+          <div className="mt-3 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+            {["","Apple","Samsung","Xiaomi","Redmi","Poco","Vivo","Realme","Infinix","Tecno","Honor"].map((b)=>(
+              <button key={b||"all"} onClick={()=>{ setFilters({...filters, brand:b}); setTimeout(()=>{},0); }}
+                className={`shrink-0 rounded-full px-4 py-2 text-sm ring-1 transition ${filters.brand===b ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50"}`}>
+                {b || "Hammasi"}
+              </button>
+            ))}
+          </div>
+        </section>
 
         {/* Grid */}
         {loading ? (
