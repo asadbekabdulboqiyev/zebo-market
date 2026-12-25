@@ -12,7 +12,8 @@ func (r *Repo) ListAllShops(ctx context.Context) ([]domain.Shop, error) {
 	rows, err := r.Pool.Query(ctx, shopSelect()+` ORDER BY s.id DESC LIMIT 200`)
 	if err != nil { return nil, err }
 	defer rows.Close()
-	var out []domain.Shop
+ 
+	out := []domain.Shop{}
 	for rows.Next() {
 		s, err := scanShopRow(rows)
 		if err != nil { return nil, err }
@@ -71,7 +72,8 @@ func (r *Repo) ListRecentPhones(ctx context.Context, limit int) ([]domain.Phone,
 		FROM phones p JOIN shops s ON s.id=p.shop_id ORDER BY p.id DESC LIMIT $1`, limit)
 	if err != nil { return nil, err }
 	defer rows.Close()
-	var out []domain.Phone
+ 
+	out := []domain.Phone{}
 	for rows.Next() { var p domain.Phone; if err:=rows.Scan(&p.ID,&p.Brand,&p.Model,&p.PriceUSD,&p.ShopName,&p.Status); err!=nil {return nil,err}; out=append(out,p) }
 	return out, rows.Err()
 }
@@ -87,7 +89,8 @@ func (r *Repo) FindShopName(ctx context.Context, q string) ([]domain.Shop, error
 	rows, err := r.Pool.Query(ctx, shopSelect()+` WHERE lower(s.shop_name) LIKE $1 ORDER BY s.id LIMIT 20`, "%"+strings.ToLower(q)+"%")
 	if err != nil { return nil, err }
 	defer rows.Close()
-	var out []domain.Shop
+ 
+	out := []domain.Shop{}
 	for rows.Next() { s, err := scanShopRow(rows); if err!=nil {return nil,err}; out=append(out,*s) }
 	return out, rows.Err()
 }
@@ -121,7 +124,8 @@ func (r *Repo) ListPromotions(ctx context.Context) ([]map[string]any, error) {
 		FROM promotions p LEFT JOIN shops s ON s.id=p.shop_id WHERE p.is_active=true AND (p.ends_at IS NULL OR p.ends_at>now()) ORDER BY p.created_at DESC LIMIT 30`)
 	if err != nil { return nil, err }
 	defer rows.Close()
-	var out []map[string]any
+ 
+	out := []map[string]any{}
 	for rows.Next() {
 		var id int64; var title, sub, shop string; var disc int; var active bool
 		if err:=rows.Scan(&id,&title,&sub,&disc,&shop,&active); err!=nil {return nil,err}

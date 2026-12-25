@@ -294,7 +294,7 @@ func (r *Repo) SearchPhones(ctx context.Context, f domain.SearchFilter) ([]domai
 		return nil, 0, err
 	}
 	defer rows.Close()
-	var out []domain.Phone
+	out := []domain.Phone{}
 	for rows.Next() {
 		var p domain.Phone
 		err := rows.Scan(

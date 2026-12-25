@@ -83,8 +83,8 @@ func (h *Handler) handleMessage(ctx context.Context, m *Message) {
 		h.handleAdminHelp(ctx, m)
 	case text == "/stats":
 		h.handleStats(ctx, m)
-	case strings.HasPrefix(text, "/shops"):
-		h.handleAdminShops(ctx, m)
+	 case text == "/shops" || strings.HasPrefix(text, "/shops"):
+	 	h.handleAdminShops(ctx, m)
 	case strings.HasPrefix(text, "/addshop"):
 		h.handleAdminAddShop(ctx, m)
 	case strings.HasPrefix(text, "/setowner"):
@@ -135,8 +135,10 @@ func (h *Handler) handleMessage(ctx context.Context, m *Message) {
 		h.handleAdminPromos(ctx, m)
 	case strings.HasPrefix(text, "/delpromo "):
 		h.handleAdminDelPromo(ctx, m)
-	case strings.HasPrefix(text, "/banner "):
-		h.handleAdminBanner(ctx, m)
+	 case strings.HasPrefix(text, "/banner "):
+	 	h.handleAdminBanner(ctx, m)
+	 case strings.HasPrefix(text, "/setticker "):
+	 	h.handleAdminSetTicker(ctx, m)
 	case text == "📦 Mening telefonlarim" || text == "/myphones":
 		h.handleMyPhones(ctx, m)
 	case text == "🔍 Telefon qidirish":
@@ -869,4 +871,26 @@ func (h *Handler) handleAdminBanner(ctx context.Context, m *Message) {
 	if text == "" { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Format: /banner <matn>", nil); return }
 	if err := h.Repo.SetSetting(ctx, "banner_text", text); err != nil { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Xatolik: "+err.Error(), nil); return }
 	_ = h.Bot.SendMessage(ctx, m.Chat.ID, "✅ Banner yangilandi", nil)
+}
+
+func (h *Handler) handleAdminMalls(ctx context.Context, m *Message) {
+	if !h.adminOnly(m) { return }
+	malls, err := h.Repo.ListMalls(ctx)
+	if err != nil { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Xatolik: "+err.Error(), nil); return }
+	var b strings.Builder
+	b.WriteString("🏬 <b>Mallar</b>\n\n")
+	for _, ml := range malls {
+		b.WriteString(fmt.Sprintf("#%d %s (%s)\n", ml.ID, ml.Name, ml.Slug))
+	}
+	_ = h.Bot.SendMessage(ctx, m.Chat.ID, b.String(), nil)
+}
+
+func (h *Handler) handleAdminSetTicker(ctx context.Context, m *Message) {
+	if !h.adminOnly(m) { return }
+	v := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(m.Text, "/setticker")))
+	if v != "on" && v != "off" { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Format: /setticker on|off", nil); return }
+	val := "0"
+	if v == "on" { val = "1" }
+	if err := h.Repo.SetSetting(ctx, "ticker_enabled", val); err != nil { _ = h.Bot.SendMessage(ctx, m.Chat.ID, "Xatolik: "+err.Error(), nil); return }
+	_ = h.Bot.SendMessage(ctx, m.Chat.ID, "✅ Ticker: "+v, nil)
 }
