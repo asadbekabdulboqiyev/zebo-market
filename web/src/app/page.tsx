@@ -184,7 +184,7 @@ export default function HomePage() {
   return (
     <main className="min-h-screen bg-[#F6F7FB] text-slate-900 pb-24 sm:pb-0">
       {tickerEnabled && (banner || promos.length>0) && (
-        <div className="sticky top-0 z-40 border-b border-white/10 bg-[#0B1220]/95 text-white backdrop-blur-xl">
+        <div className="border-b border-white/10 bg-[#0B1220] text-white">
           <div className="mx-auto max-w-7xl px-4 py-2.5 flex items-center gap-3 overflow-hidden">
             <span className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-emerald-300 ring-1 ring-emerald-400/20">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>YANGILIK
@@ -201,20 +201,25 @@ export default function HomePage() {
         </div>
       )}
       {/* Top bar */}
-      <div className="sticky top-0 z-30 border-b border-black/5 bg-white/85 backdrop-blur-xl">
+      <div className="sticky top-0 z-30 border-b border-black/5 bg-white/92 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-900 text-white shadow-sm">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-slate-900 to-slate-700 text-white shadow-sm">
               <span className="text-lg font-bold">Z</span>
             </div>
             <div>
-              <div className="text-sm font-semibold leading-none">Zebo Market</div>
-              <div className="mt-1 text-[11px] text-slate-500">Jizzax telefon bozori • onlayn vitrina</div>
+              <div className="text-base font-bold leading-none tracking-tight">Zebo Market</div>
+              <div className="mt-1 text-[11px] text-slate-500">Telefonlar marketi • Jizzax</div>
             </div>
+          </div>
+          <div className="hidden md:flex items-center gap-6 text-sm text-slate-600">
+            <button onClick={()=>document.getElementById('phones')?.scrollIntoView({behavior:'smooth'})} className="hover:text-slate-900">Telefonlar</button>
+            <button onClick={()=>document.getElementById('shops')?.scrollIntoView({behavior:'smooth'})} className="hover:text-slate-900">Do'konlar</button>
+            <a href="https://t.me/zebomarket_bot" target="_blank" rel="noreferrer" className="hover:text-slate-900">Telegram bot</a>
           </div>
           <button
             onClick={openAddPanel}
-            className="rounded-xl bg-slate-900 px-3.5 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800"
+            className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 shadow-sm"
           >
             + E'lon joylash
           </button>
@@ -223,53 +228,63 @@ export default function HomePage() {
 
       <div className="mx-auto max-w-7xl px-4 pb-24 pt-5 sm:px-6 sm:pt-8">
         {/* Hero */}
-        <section className="overflow-hidden rounded-[28px] bg-[radial-gradient(ellipse_at_top_right,_#1e3a5f_0%,_#0B1220_45%,_#0a1020_100%)] text-white shadow-[0_20px_60px_rgba(11,18,32,0.25)] ring-1 ring-white/10">
-          <div className="grid gap-5 px-4 py-5 sm:px-7 sm:py-7 lg:grid-cols-[1.2fr_0.8fr] lg:items-end">
+        <section className="overflow-hidden rounded-[30px] bg-[radial-gradient(ellipse_at_top_left,_#1d4ed8_0%,_#0f1f3a_35%,_#0b1220_100%)] text-white shadow-[0_20px_60px_rgba(11,18,32,0.28)] ring-1 ring-white/10">
+          <div className="grid gap-6 px-4 py-6 sm:px-8 sm:py-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] text-white/85">
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-3 py-1 text-[11px] text-white/90">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
-                Jonli narxlar • Ishonchli do‘konlar
+                Zebo Market • Jizzaxdagi telefonlar onlayn vitrini
               </div>
-              <h1 className="mt-3 max-w-2xl text-2xl font-bold tracking-tight sm:text-4xl">
-                Telefon toping. Narxni solishtiring.
-                <span className="block text-white/70 text-[0.85em] mt-1">Zebo bozori — bitta qulay vitrina.</span>
+              <h1 className="mt-4 max-w-2xl text-[28px] font-bold tracking-tight sm:text-5xl sm:leading-[1.05]">
+                Kerakli telefonni toping.
+                <span className="block text-white/75">Narxni solishtiring. Do'kon bilan bog'laning.</span>
               </h1>
+              <p className="mt-4 max-w-xl text-sm leading-6 text-white/70 sm:text-base">Real do'konlar, real narxlar. Qidiruv, filtr, bron va to'g'ridan-to'g'ri aloqa — bitta joyda.</p>
 
-              {/* Search */}
-              <div className="mt-6 rounded-2xl bg-white p-2 shadow-lg">
+              <div className="mt-6 rounded-2xl bg-white p-2 shadow-xl shadow-black/10">
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <div className="relative flex-1">
                     <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"><IconSearch className="w-4 h-4" /></span>
                     <input
                       value={filters.q}
                       onChange={(e) => set("q", e.target.value)}
-                      placeholder="iPhone 14 Pro, Samsung S24, Redmi Note 13..."
-                      className="w-full rounded-xl bg-slate-50 py-3.5 pl-11 pr-4 text-[15px] text-slate-900 outline-none ring-1 ring-transparent placeholder:text-slate-400 focus:ring-slate-200"
+                      placeholder="Model qidiring: iPhone 13, Samsung A54, Redmi..."
+                      className="w-full rounded-xl border border-slate-200 bg-white px-11 py-3.5 text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-300"
                     />
                   </div>
                   <button
                     onClick={() => { haptic("light"); setShowFilters((v) => !v); }}
-                    className="rounded-xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    className="rounded-xl bg-slate-900 px-5 py-3.5 text-sm font-semibold text-white hover:bg-slate-800 sm:min-w-[140px]"
                   >
-                    Filtrlar {activeFilterCount > 0 ? `(${activeFilterCount})` : ""}
+                    Filtrlar {activeFilterCount ? `(${activeFilterCount})` : ""}
                   </button>
                 </div>
               </div>
 
-              <div className="mt-4 flex flex-wrap gap-2 text-xs text-white/75">
-                <span className="rounded-full bg-white/10 px-3 py-1.5">Ro'yxatdan o'tish shart emas</span>
-                <span className="rounded-full bg-white/10 px-3 py-1.5">Sotuvchi bilan to'g'ridan-to'g'ri aloqa</span>
-                <span className="rounded-full bg-white/10 px-3 py-1.5">Zebo Jizzax do'konlari</span>
+              <div className="mt-4 flex flex-wrap gap-2 text-xs text-white/80">
+                <span className="rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-white/10">Real do'konlar</span>
+                <span className="rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-white/10">Tekshirib olib ketish</span>
+                <span className="rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-white/10">Sotuvchi bilan 1 klik aloqa</span>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <StatCard label="E'lonlar" value={String(total || items.length || 0)} />
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-2">
               <StatCard label="Do'konlar" value={String(shops.length || new Set(items.map(i => i.shop_name)).size || 0)} />
+              <StatCard label="E'lonlar" value={String(total || items.length || 0)} />
               <StatCard label="Shahar" value="Jizzax" />
               <StatCard label="Aloqa" value="1 klik" />
             </div>
           </div>
+        </section>
+
+        {/* Trust strip */}
+        <section className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[["Keng tanlov","Ko'p do'konlar bir joyda"],["Shaffof narx","Narx va holat ko'rsatiladi"],["Tez aloqa","Telegram/qo'ng'iroq/bron"],["Mahalliy bozor","Zebo Jizzax do'konlari"]].map(([t,d])=> (
+            <div key={t} className="rounded-2xl bg-white p-4 ring-1 ring-black/5 shadow-sm">
+              <div className="text-sm font-semibold text-slate-900">{t}</div>
+              <div className="mt-1 text-xs text-slate-500">{d}</div>
+            </div>
+          ))}
         </section>
 
         {/* Brand quick filters */}
@@ -373,7 +388,7 @@ export default function HomePage() {
           </div>
         ) : (
           <>
-          <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
             {(showSavedOnly ? items.filter((x:any)=>{ try { return (JSON.parse(localStorage.getItem("zebo_saved")||"[]") as number[]).includes(x.id);} catch { return false; } }) : items).slice(0, visibleCount).map((p) => (
               <button key={p.id} onClick={() => { haptic("light"); setSelected(p); }} className="text-left">
                 <ProductCard phone={p} />
@@ -690,15 +705,18 @@ function ProductCard({ phone: p }: { phone: Phone }) {
           {p.imei_registered ? <Badge>IMEI toza</Badge> : null}
         </div>
 
-        <div className="mt-4 flex items-end justify-between gap-3 border-t border-slate-100 pt-4">
-          <div>
-            <div className="text-xl font-bold text-slate-900">{formatUZS(p.price_uzs)}</div>
-            {p.price_usd ? <div className="mt-0.5 text-xs text-slate-500">{formatUSD(p.price_usd)}</div> : null}
+        <div className="mt-4 border-t border-slate-100 pt-4">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <div className="text-[20px] font-extrabold tracking-tight text-slate-900">{formatUZS(p.price_uzs)}</div>
+              {p.price_usd ? <div className="mt-0.5 text-xs text-slate-500">{formatUSD(p.price_usd)}</div> : null}
+            </div>
+            <div className="text-right">
+              <div className="text-xs font-medium text-slate-700">{p.shop_name}</div>
+              <div className="mt-0.5 text-[11px] text-slate-500">{p.floor ? `${p.floor}-qavat` : ""} {p.shop_number}-do'kon</div>
+            </div>
           </div>
-          <div className="text-right">
-            <div className="text-xs font-medium text-slate-700">{p.shop_name}</div>
-            <div className="mt-0.5 text-[11px] text-slate-500">{p.floor ? `${p.floor}-qavat` : ""} {p.shop_number}-do'kon</div>
-          </div>
+          <div className="mt-3 rounded-xl bg-slate-900 px-3 py-2.5 text-center text-xs font-semibold text-white group-hover:bg-slate-800">Ko'rish / Bron qilish</div>
         </div>
       </div>
     </div>
