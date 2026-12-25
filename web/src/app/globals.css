@@ -35,3 +35,5 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 
 html { scroll-behavior: smooth; }
 button, a { -webkit-tap-highlight-color: transparent; }
+body { background: radial-gradient(1200px 500px at 50% -10%, #e8eefc 0%, #F6F7FB 55%, #F6F7FB 100%); }
+.glass { background: rgba(255,255,255,0.72); backdrop-filter: blur(14px); }

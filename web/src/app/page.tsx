@@ -228,51 +228,66 @@ export default function HomePage() {
 
       <div className="mx-auto max-w-7xl px-4 pb-24 pt-5 sm:px-6 sm:pt-8">
         {/* Hero */}
-        <section className="overflow-hidden rounded-[30px] bg-[radial-gradient(ellipse_at_top_left,_#1d4ed8_0%,_#0f1f3a_35%,_#0b1220_100%)] text-white shadow-[0_20px_60px_rgba(11,18,32,0.28)] ring-1 ring-white/10">
-          <div className="grid gap-6 px-4 py-6 sm:px-8 sm:py-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
+        <section className="overflow-hidden rounded-[34px] bg-[radial-gradient(ellipse_at_20%_20%,_#3b82f6_0%,_#132a52_28%,_#0b1220_62%,_#070d18_100%)] text-white shadow-[0_30px_90px_rgba(11,18,32,0.35)] ring-1 ring-white/10">
+          <div className="grid gap-8 px-5 py-7 sm:px-8 sm:py-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-3 py-1 text-[11px] text-white/90">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
-                Zebo Market • Jizzaxdagi telefonlar onlayn vitrini
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-medium text-white/90 backdrop-blur">
+                <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_0_6px_rgba(74,222,128,0.12)]"></span>
+                Zebo Market • Jizzax telefon bozori
               </div>
-              <h1 className="mt-4 max-w-2xl text-[28px] font-bold tracking-tight sm:text-5xl sm:leading-[1.05]">
-                Kerakli telefonni toping.
-                <span className="block text-white/75">Narxni solishtiring. Do'kon bilan bog'laning.</span>
+              <h1 className="mt-5 max-w-3xl text-[34px] font-black tracking-tight sm:text-6xl sm:leading-[0.98]">
+                Telefon bozori.
+                <span className="block bg-gradient-to-r from-white to-white/60 bg-clip-text text-transparent">Endi onlayn va qulay.</span>
               </h1>
-              <p className="mt-4 max-w-xl text-sm leading-6 text-white/70 sm:text-base">Real do'konlar, real narxlar. Qidiruv, filtr, bron va to'g'ridan-to'g'ri aloqa — bitta joyda.</p>
+              <p className="mt-5 max-w-xl text-sm leading-7 text-white/72 sm:text-base">Real do'konlar. Real narxlar. Bir joyda qidiring, solishtiring va sotuvchi bilan bog'laning.</p>
 
-              <div className="mt-6 rounded-2xl bg-white p-2 shadow-xl shadow-black/10">
+              <div className="mt-7 rounded-2xl bg-white/95 p-2 shadow-2xl shadow-black/20 ring-1 ring-white/40">
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <div className="relative flex-1">
                     <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"><IconSearch className="w-4 h-4" /></span>
                     <input
                       value={filters.q}
                       onChange={(e) => set("q", e.target.value)}
-                      placeholder="Model qidiring: iPhone 13, Samsung A54, Redmi..."
-                      className="w-full rounded-xl border border-slate-200 bg-white px-11 py-3.5 text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-300"
+                      placeholder="iPhone 15, Samsung S24, Redmi Note 13..."
+                      className="w-full rounded-xl border border-slate-200 bg-white px-11 py-4 text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-300"
                     />
                   </div>
-                  <button
-                    onClick={() => { haptic("light"); setShowFilters((v) => !v); }}
-                    className="rounded-xl bg-slate-900 px-5 py-3.5 text-sm font-semibold text-white hover:bg-slate-800 sm:min-w-[140px]"
-                  >
+                  <button onClick={() => { haptic("light"); setShowFilters((v) => !v); }} className="rounded-xl bg-slate-900 px-6 py-4 text-sm font-semibold text-white hover:bg-slate-800 sm:min-w-[150px]">
                     Filtrlar {activeFilterCount ? `(${activeFilterCount})` : ""}
                   </button>
                 </div>
               </div>
 
-              <div className="mt-4 flex flex-wrap gap-2 text-xs text-white/80">
-                <span className="rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-white/10">Real do'konlar</span>
-                <span className="rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-white/10">Tekshirib olib ketish</span>
-                <span className="rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-white/10">Sotuvchi bilan 1 klik aloqa</span>
+              <div className="mt-5 flex flex-wrap gap-2 text-xs text-white/80">
+                {["Real do'konlar","Tekshirib olib ketish","1 klik aloqa","Bron qilish"].map(x=> (
+                  <span key={x} className="rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-white/10">{x}</span>
+                ))}
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-2">
-              <StatCard label="Do'konlar" value={String(shops.length || new Set(items.map(i => i.shop_name)).size || 0)} />
-              <StatCard label="E'lonlar" value={String(total || items.length || 0)} />
-              <StatCard label="Shahar" value="Jizzax" />
-              <StatCard label="Aloqa" value="1 klik" />
+            <div className="relative">
+              <div className="absolute -inset-6 rounded-[40px] bg-blue-500/10 blur-3xl"></div>
+              <div className="relative grid grid-cols-2 gap-3">
+                <div className="rounded-3xl bg-white/10 p-5 ring-1 ring-white/10 backdrop-blur">
+                  <div className="text-xs text-white/60">E'lonlar</div>
+                  <div className="mt-2 text-4xl font-black">{total || items.length || 0}</div>
+                  <div className="mt-2 text-xs text-white/60">aktiv takliflar</div>
+                </div>
+                <div className="rounded-3xl bg-white/10 p-5 ring-1 ring-white/10 backdrop-blur">
+                  <div className="text-xs text-white/60">Do'konlar</div>
+                  <div className="mt-2 text-4xl font-black">{shops.length || 0}</div>
+                  <div className="mt-2 text-xs text-white/60">ishonchli sotuvchi</div>
+                </div>
+                <div className="col-span-2 rounded-3xl bg-gradient-to-r from-white/14 to-white/5 p-5 ring-1 ring-white/10 backdrop-blur">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <div className="text-sm font-semibold">Bugun toping</div>
+                      <div className="mt-1 text-xs text-white/65">iPhone, Samsung, Xiaomi va boshqalar</div>
+                    </div>
+                    <button onClick={()=>document.getElementById('phones')?.scrollIntoView({behavior:'smooth'})} className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900">Ko'rish</button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </section>
