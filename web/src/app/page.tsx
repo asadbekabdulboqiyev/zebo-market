@@ -182,20 +182,27 @@ export default function HomePage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#F6F7FB] text-slate-900 pb-24 sm:pb-0">
-      {tickerEnabled && (banner || promos.length>0) && (
+    <main className="min-h-screen bg-[#F6F7FB] text-slate-900 pb-24 sm:pb-0 overflow-x-hidden">
+      {(
         <div className="border-b border-white/10 bg-[#0B1220] text-white">
           <div className="mx-auto max-w-7xl px-4 py-2.5 flex items-center gap-3 overflow-hidden">
-            <span className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-emerald-300 ring-1 ring-emerald-400/20">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>YANGILIK
+            <span className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-rose-500/20 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-rose-200 ring-1 ring-rose-400/20">
+              <span className="h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse"></span>CHEGIRMA
             </span>
-            <div className="marquee whitespace-nowrap text-xs sm:text-sm text-slate-200/95">
-              <span className="mr-10">{banner || "Zebo Market — eng yaxshi takliflar bir joyda"}</span>
-              {promos.map((p:any)=> (
-                <span key={p.id} className="mr-10"><span className="text-white/40 mr-2">•</span>{p.shop_name ? p.shop_name + ": " : ""}{p.title}{p.discount_percent ? ` (-${p.discount_percent}%)` : ""}</span>
-              ))}
-              <span className="mr-10 text-white/40">•</span>
-              <span className="mr-10">{banner || "Zebo Market — eng yaxshi takliflar bir joyda"}</span>
+            <div className="relative flex-1 overflow-hidden">
+              <div className="marquee whitespace-nowrap text-xs sm:text-sm text-slate-200/95">
+                <span className="mr-10">{banner || "Zebo Market — eng yaxshi narxlar va chegirmalar"}</span>
+                <span className="mr-10 text-rose-300">Bugun chegirma: tanlangan modellarda arzon narxlar</span>
+                {promos.map((p:any)=> (
+                  <span key={p.id} className="mr-10"><span className="text-white/40 mr-2">•</span>{p.shop_name ? p.shop_name + ": " : ""}{p.title}{p.discount_percent ? ` (-${p.discount_percent}%)` : ""}</span>
+                ))}
+                <span className="mr-10 text-white/40">•</span>
+                <span className="mr-10">{banner || "Zebo Market — eng yaxshi narxlar va chegirmalar"}</span>
+                <span className="mr-10 text-rose-300">Har kuni yangi takliflar</span>
+                {promos.map((p:any)=> (
+                  <span key={`dup-${p.id}`} className="mr-10"><span className="text-white/40 mr-2">•</span>{p.shop_name ? p.shop_name + ": " : ""}{p.title}{p.discount_percent ? ` (-${p.discount_percent}%)` : ""}</span>
+                ))}
+              </div>
             </div>
           </div>
         </div>
