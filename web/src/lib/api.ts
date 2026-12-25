@@ -1,0 +1,77 @@
+import type { Mall, Phone, SearchFilters, SearchResponse, Shop } from "@/types";
+
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080/api/v1";
+
+export function getInitData(): string {
+  if (typeof window === "undefined") return "";
+  const tg = (window as any).Telegram?.WebApp;
+  return tg?.initData || "";
+}
+
+async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers || {});
+  headers.set("Content-Type", "application/json");
+  const initData = getInitData();
+  if (initData) headers.set("Authorization", `tma ${initData}`);
+  const res = await fetch(`${API_BASE}${path}`, { ...init, headers, cache: "no-store" });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(text || `HTTP ${res.status}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export async function fetchMalls(): Promise<Mall[]> {
+  const data = await apiFetch<{ items: Mall[] }>("/malls");
+  return data.items || [];
+}
+
+export async function fetchShops(mall?: string): Promise<Shop[]> {
+  const q = mall ? `?mall=${encodeURIComponent(mall)}` : "";
+  const data = await apiFetch<{ items: Shop[] }>(`/shops${q}`);
+  return data.items || [];
+}
+
+export async function fetchShopPhones(shopId: number): Promise<{ shop: Shop; items: Phone[]; total: number }> {
+  return apiFetch<{ shop: Shop; items: Phone[]; total: number }>(`/shops/${shopId}/phones?limit=100`);
+}
+
+export async function searchPhones(filters: Partial<SearchFilters>, limit = 20, offset = 0): Promise<SearchResponse> {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && String(v).trim() !== "") params.set(k, String(v));
+  });
+  params.set("limit", String(limit));
+  params.set("offset", String(offset));
+  return apiFetch<SearchResponse>(`/phones?${params.toString()}`);
+}
+
+export async function fetchPhone(id: number): Promise<Phone> {
+  return apiFetch<Phone>(`/phones/${id}`);
+}
+
+export async function logSearch(query: string, filters: Partial<SearchFilters>, resultsCount: number): Promise<void> {
+  try {
+    await apiFetch("/search/log", {
+      method: "POST",
+      body: JSON.stringify({ query, filters, results_count: resultsCount }),
+    });
+  } catch {
+    // non-critical
+  }
+}
+
+export function formatUZS(v?: number | null): string {
+  if (v === undefined || v === null) return "—";
+  return new Intl.NumberFormat("uz-UZ").format(v) + " so'm";
+}
+
+export function formatUSD(v?: number | null): string {
+  if (v === undefined || v === null) return "";
+  return `$${new Intl.NumberFormat("en-US").format(v)}`;
+}
+
+export function tgContactLink(phone: Phone): string {
+  if (phone.owner_tg_username) return `https://t.me/${phone.owner_tg_username}`;
+  return `tg://user?id=${phone.owner_tg_id}`;
+}

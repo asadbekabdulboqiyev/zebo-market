@@ -1,0 +1,317 @@
+package httptransport
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+	"github.com/go-chi/cors"
+	"github.com/zebo-market/zebo-market/internal/domain"
+	"github.com/zebo-market/zebo-market/internal/payment"
+	"github.com/zebo-market/zebo-market/internal/repository/postgres"
+)
+
+type Server struct {
+	Repo        *postgres.Repo
+	BotToken    string
+	InitDataMax time.Duration
+	Payme       *payment.Payme
+	Click       *payment.Click
+	Admins      map[int64]bool
+	Logger      *slog.Logger
+}
+
+func NewServer(repo *postgres.Repo, botToken string, maxAge time.Duration, payme *payment.Payme, click *payment.Click, admins []int64, logger *slog.Logger) *Server {
+	m := make(map[int64]bool)
+	for _, id := range admins {
+		m[id] = true
+	}
+	return &Server{Repo: repo, BotToken: botToken, InitDataMax: maxAge, Payme: payme, Click: click, Admins: m, Logger: logger}
+}
+
+func (s *Server) Router() http.Handler {
+	r := chi.NewRouter()
+	r.Use(middleware.RequestID, middleware.RealIP, middleware.Recoverer, middleware.Timeout(30*time.Second))
+	r.Use(cors.Handler(cors.Options{
+		AllowedOrigins:   []string{"https://*", "http://localhost:*"},
+		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
+		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-Requested-With"},
+		AllowCredentials: true,
+		MaxAge:           300,
+	}))
+
+	r.Get("/health", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]string{"status": "ok"}) })
+
+	r.Route("/api/v1", func(r chi.Router) {
+		r.Use(OptionalWebAppAuth(s.BotToken, s.InitDataMax))
+
+		r.Get("/malls", s.handleMalls)
+		r.Get("/shops", s.handleShops)
+		r.Get("/shops/{id}", s.handleGetShop)
+		r.Get("/shops/{id}/phones", s.handleShopPhones)
+		r.Get("/phones", s.handleSearchPhones)
+		r.Get("/phones/{id}", s.handleGetPhone)
+		r.Post("/search/log", s.handleSearchLog)
+
+		// Authenticated endpoints
+		r.Group(func(r chi.Router) {
+			r.Use(WebAppAuth(s.BotToken, s.InitDataMax))
+			r.Get("/me", s.handleMe)
+			r.Post("/requests", s.handleCreateRequest)
+		})
+
+		// Payment webhooks (no webapp auth; provider auth instead)
+		r.Post("/payments/payme", s.handlePayme)
+		r.Post("/payments/click/prepare", s.handleClickPrepare)
+		r.Post("/payments/click/complete", s.handleClickComplete)
+
+		// Admin (protected by Telegram initData + admin list)
+		r.Group(func(r chi.Router) {
+			r.Use(WebAppAuth(s.BotToken, s.InitDataMax))
+			r.Get("/admin/stats", s.handleAdminStats)
+		})
+	})
+
+	return r
+}
+
+func (s *Server) handleMalls(w http.ResponseWriter, r *http.Request) {
+	malls, err := s.Repo.ListMalls(r.Context())
+	if err != nil {
+		httpError(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"items": malls})
+}
+
+func (s *Server) handleShops(w http.ResponseWriter, r *http.Request) {
+	mall := strings.TrimSpace(r.URL.Query().Get("mall"))
+	items, err := s.Repo.ListShops(r.Context(), mall)
+	if err != nil { httpError(w, 500, err.Error()); return }
+	writeJSON(w, 200, map[string]any{"items": items})
+}
+
+func (s *Server) handleGetShop(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil { httpError(w, 400, "invalid id"); return }
+	shop, err := s.Repo.GetShopByID(r.Context(), id)
+	if err != nil { httpError(w, 500, err.Error()); return }
+	if shop == nil { httpError(w, 404, "not found"); return }
+	writeJSON(w, 200, shop)
+}
+
+func (s *Server) handleShopPhones(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil { httpError(w, 400, "invalid id"); return }
+	shop, err := s.Repo.GetShopByID(r.Context(), id)
+	if err != nil { httpError(w, 500, err.Error()); return }
+	if shop == nil { httpError(w, 404, "not found"); return }
+	// reuse search by shop via direct query
+	q := r.URL.Query()
+	f := domain.SearchFilter{MallSlug: shop.MallSlug, Sort: q.Get("sort")}
+	f.Limit, _ = strconv.Atoi(q.Get("limit"))
+	f.Offset, _ = strconv.Atoi(q.Get("offset"))
+	if f.Limit <= 0 { f.Limit = 100 }
+	// simple list by shop id
+	rows, err := s.Repo.Pool.Query(r.Context(), basePhoneSelectForShop()+" WHERE p.shop_id=$1 AND p.status='ACTIVE' ORDER BY (p.vip_until IS NOT NULL AND p.vip_until > NOW()) DESC, p.posted_at DESC LIMIT $2 OFFSET $3", id, f.Limit, f.Offset)
+	if err != nil { httpError(w, 500, err.Error()); return }
+	defer rows.Close()
+	var items []domain.Phone
+	for rows.Next() {
+		var p domain.Phone
+		err := rows.Scan(
+			&p.ID, &p.ShopID, &p.MallID, &p.SourceChannelID, &p.SourceMessageID, &p.RawText,
+			&p.Brand, &p.Model, &p.ModelCanonical, &p.StorageGB, &p.RAMGB, &p.Condition, &p.BatteryHealth,
+			&p.HasBoxDocs, &p.IMEIRegistered, &p.WarrantyInfo, &p.Color,
+			&p.PriceUSD, &p.PriceUZS, &p.ExchangeRateUsed, &p.Status, &p.VIPUntil,
+			&p.IsVIP, &p.ImageFileIDs, &p.ImageURL, &p.ViewCount, &p.PostedAt, &p.SoldAt, &p.CreatedAt,
+			&p.ShopName, &p.ShopNumber, &p.Floor, &p.MallName, &p.MallSlug,
+			&p.ShopPhone, &p.OwnerTgID, &p.OwnerTgUser,
+			&p.ShopLogoURL, &p.ShopMapURL, &p.ShopDescription, &p.ShopWorkingHours,
+		)
+		if err != nil { httpError(w, 500, err.Error()); return }
+		items = append(items, p)
+	}
+	if items == nil { items = []domain.Phone{} }
+	writeJSON(w, 200, map[string]any{"shop": shop, "items": items, "total": len(items)})
+}
+
+func basePhoneSelectForShop() string {
+	return `SELECT p.id, p.shop_id, p.mall_id, p.source_channel_id, p.source_message_id, coalesce(p.raw_text,''),
+		p.brand, p.model, p.model_canonical, p.storage_gb, p.ram_gb, p.condition, p.battery_health,
+		p.has_box_docs, p.imei_registered, coalesce(p.warranty_info,''), coalesce(p.color,''),
+		p.price_usd, p.price_uzs, p.exchange_rate_used, p.status, p.vip_until,
+		(p.vip_until IS NOT NULL AND p.vip_until > NOW()) as is_vip,
+		p.image_file_ids, coalesce(p.image_url,''), p.view_count, p.posted_at, p.sold_at, p.created_at,
+		s.shop_name, s.shop_number, coalesce(s.floor,''), m.name, m.slug,
+		coalesce(s.phone_number,''), u.telegram_id, coalesce(u.username,''),
+		coalesce(s.logo_url,''), coalesce(s.map_url,''), coalesce(s.description,''), coalesce(s.working_hours,'')
+	FROM phones p
+	JOIN shops s ON s.id = p.shop_id
+	JOIN malls m ON m.id = p.mall_id
+	JOIN users u ON u.id = s.owner_user_id`
+}
+
+func (s *Server) handleSearchPhones(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	f := domain.SearchFilter{
+		Query:     strings.TrimSpace(q.Get("q")),
+		MallSlug:  q.Get("mall"),
+		Brand:     q.Get("brand"),
+		Model:     q.Get("model"),
+		Condition: q.Get("condition"),
+		Sort:      q.Get("sort"),
+	}
+	f.StorageGB, _ = strconv.Atoi(q.Get("storage"))
+	f.MinBattery, _ = strconv.Atoi(q.Get("min_battery"))
+	f.MinPrice, _ = strconv.ParseFloat(q.Get("min_price"), 64)
+	f.MaxPrice, _ = strconv.ParseFloat(q.Get("max_price"), 64)
+	f.Limit, _ = strconv.Atoi(q.Get("limit"))
+	f.Offset, _ = strconv.Atoi(q.Get("offset"))
+
+	items, total, err := s.Repo.SearchPhones(r.Context(), f)
+	if err != nil {
+		httpError(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"items": items, "total": total, "limit": f.Limit, "offset": f.Offset})
+}
+
+func (s *Server) handleGetPhone(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		httpError(w, 400, "invalid id")
+		return
+	}
+	ph, err := s.Repo.GetPhoneByID(r.Context(), id)
+	if err != nil {
+		httpError(w, 500, err.Error())
+		return
+	}
+	if ph == nil {
+		httpError(w, 404, "not found")
+		return
+	}
+	writeJSON(w, 200, ph)
+}
+
+func (s *Server) handleSearchLog(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Query        string         `json:"query"`
+		Filters      map[string]any `json:"filters"`
+		ResultsCount int            `json:"results_count"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	fb, _ := json.Marshal(body.Filters)
+	var userID *int64
+	if initData := InitDataFromContext(r.Context()); initData != nil {
+		// resolve user id if exists
+		u, err := s.Repo.GetUserByTelegramID(r.Context(), initData.User.ID)
+		if err == nil && u != nil {
+			userID = &u.ID
+		}
+	}
+	_ = s.Repo.LogSearch(r.Context(), userID, body.Query, string(fb), body.ResultsCount)
+	writeJSON(w, 200, map[string]string{"ok": "true"})
+}
+
+func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
+	initData := InitDataFromContext(r.Context())
+	if initData == nil {
+		httpError(w, 401, "unauthorized")
+		return
+	}
+	u, err := s.Repo.UpsertUser(r.Context(), initData.User.ID, initData.User.Username, initData.User.FirstName, initData.User.LastName, initData.User.LanguageCode)
+	if err != nil {
+		httpError(w, 500, err.Error())
+		return
+	}
+	shop, _ := s.Repo.GetShopByOwner(r.Context(), u.ID)
+	writeJSON(w, 200, map[string]any{"user": u, "shop": shop, "init_data_auth_date": initData.AuthDate})
+}
+
+func (s *Server) handleCreateRequest(w http.ResponseWriter, r *http.Request) {
+	initData := InitDataFromContext(r.Context())
+	if initData == nil {
+		httpError(w, 401, "unauthorized")
+		return
+	}
+	var body struct {
+		MallID      *int64   `json:"mall_id"`
+		Brand       string   `json:"brand"`
+		Model       string   `json:"model"`
+		StorageGB   *int     `json:"storage_gb"`
+		Condition   string   `json:"condition"`
+		MinBattery  *int     `json:"min_battery"`
+		MaxPriceUZS *float64 `json:"max_price_uzs"`
+		BudgetText  string   `json:"budget_text"`
+		Notes       string   `json:"notes"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		httpError(w, 400, "invalid json")
+		return
+	}
+	u, err := s.Repo.UpsertUser(r.Context(), initData.User.ID, initData.User.Username, initData.User.FirstName, initData.User.LastName, initData.User.LanguageCode)
+	if err != nil {
+		httpError(w, 500, err.Error())
+		return
+	}
+
+	var cond *string
+	if body.Condition != "" {
+		cond = &body.Condition
+	}
+	var reqID int64
+	err = s.Repo.Pool.QueryRow(r.Context(), `INSERT INTO buyer_requests (buyer_user_id, mall_id, brand, model, storage_gb, condition, min_battery, max_price_uzs, budget_text, notes)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+		u.ID, body.MallID, body.Brand, body.Model, body.StorageGB, cond, body.MinBattery, body.MaxPriceUZS, body.BudgetText, body.Notes).Scan(&reqID)
+	if err != nil {
+		httpError(w, 500, err.Error())
+		return
+	}
+	// Dispatch is handled by bot/worker in production; API acknowledges creation.
+	writeJSON(w, 201, map[string]any{"id": reqID, "status": "OPEN"})
+}
+
+func (s *Server) handleAdminStats(w http.ResponseWriter, r *http.Request) {
+	initData := InitDataFromContext(r.Context())
+	if initData == nil || !s.Admins[initData.User.ID] {
+		httpError(w, 403, "forbidden")
+		return
+	}
+	stats, err := s.Repo.Stats(r.Context())
+	if err != nil {
+		httpError(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, stats)
+}
+
+func (s *Server) handlePayme(w http.ResponseWriter, r *http.Request) {
+	s.Payme.Handle(w, r)
+}
+
+func (s *Server) handleClickPrepare(w http.ResponseWriter, r *http.Request) {
+	s.Click.HandlePrepare(w, r)
+}
+func (s *Server) handleClickComplete(w http.ResponseWriter, r *http.Request) {
+	s.Click.HandleComplete(w, r)
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+func httpError(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+// Unused but handy for handlers that need ctx
+var _ = context.Background

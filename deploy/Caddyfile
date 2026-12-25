@@ -1,0 +1,19 @@
+{$DOMAIN:example.com} {
+    encode gzip zstd
+
+    handle_path /api/* {
+        reverse_proxy api:8080
+    }
+
+    handle /telegram/* {
+        reverse_proxy api:8080
+    }
+
+    handle /health {
+        reverse_proxy api:8080
+    }
+
+    handle {
+        reverse_proxy web:3000
+    }
+}
