@@ -69,6 +69,7 @@ export default function HomePage() {
   const [error, setError] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [selected, setSelected] = useState<Phone | null>(null);
+  useEffect(()=>{ if(!selected?.id) return; try{ const ids=JSON.parse(localStorage.getItem("zebo_recent")||"[]").filter((x:number)=>x!==selected.id); ids.unshift(selected.id); localStorage.setItem("zebo_recent", JSON.stringify(ids.slice(0,12))); }catch{} },[selected?.id]);
   const [selectedShop, setSelectedShop] = useState<Shop | null>(null);
   const [shopPhones, setShopPhones] = useState<Phone[]>([]);
   const [shopLoading, setShopLoading] = useState(false);
@@ -340,6 +341,25 @@ export default function HomePage() {
             ))}
           </div>
         </section>
+
+        {/* Recently viewed */}
+        {!showSavedOnly && (()=>{ let ids:number[]=[]; try{ ids=JSON.parse(localStorage.getItem("zebo_recent")||"[]"); }catch{} const recent = ids.map((id:number)=>items.find((x:any)=>x.id===id)).filter(Boolean).slice(0,4) as any[]; return recent.length>0 ? (
+          <section className="mt-6">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-semibold tracking-tight">Yaqinda ko'rilganlar</h2>
+                <p className="mt-1 text-sm text-slate-500">Siz ko'rgan e'lonlar</p>
+              </div>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
+              {recent.map((p)=>(
+                <button key={`recent-${p.id}`} onClick={() => { haptic("light"); setSelected(p); }} className="text-left">
+                  <ProductCard phone={p} />
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : null; })()}
 
         {/* New arrivals */}
         {!showSavedOnly && items.length > 0 && (
