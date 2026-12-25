@@ -186,7 +186,7 @@ export default function HomePage() {
             <div className="marquee whitespace-nowrap text-xs sm:text-sm text-slate-100">
               <span className="mr-8">{banner || "Zebo Market — eng yaxshi takliflar"}</span>
               {promos.map((p:any)=> (
-                <span key={p.id} className="mr-8">🔥 {p.shop_name ? p.shop_name + ": " : ""}{p.title}{p.discount_percent ? ` (-${p.discount_percent}%)` : ""}</span>
+                <span key={p.id} className="mr-8">{p.shop_name ? p.shop_name + ": " : ""}{p.title}{p.discount_percent ? ` (-${p.discount_percent}%)` : ""}</span>
               ))}
             </div>
           </div>
@@ -215,7 +215,7 @@ export default function HomePage() {
 
       <div className="mx-auto max-w-7xl px-4 pb-20 pt-5 sm:px-6 sm:pt-8">
         {/* Hero */}
-        <section className="overflow-hidden rounded-[24px] bg-gradient-to-br from-[#0B1220] via-[#13233A] to-[#0B1220] text-white shadow-sm">
+        <section className="overflow-hidden rounded-[28px] bg-[radial-gradient(ellipse_at_top_right,_#1e3a5f_0%,_#0B1220_45%,_#0a1020_100%)] text-white shadow-[0_20px_60px_rgba(11,18,32,0.25)] ring-1 ring-white/10">
           <div className="grid gap-5 px-4 py-5 sm:px-7 sm:py-7 lg:grid-cols-[1.2fr_0.8fr] lg:items-end">
             <div>
               <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] text-white/85">
@@ -231,7 +231,7 @@ export default function HomePage() {
               <div className="mt-6 rounded-2xl bg-white p-2 shadow-lg">
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <div className="relative flex-1">
-                    <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">⌕</span>
+                    <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"><IconSearch className="w-4 h-4" /></span>
                     <input
                       value={filters.q}
                       onChange={(e) => set("q", e.target.value)}
@@ -621,7 +621,7 @@ function Input({ label, value, onChange, placeholder }: { label: string; value: 
 
 function ProductCard({ phone: p }: { phone: Phone }) {
   return (
-    <div className={`group relative overflow-hidden rounded-3xl bg-white shadow-sm ring-1 transition hover:-translate-y-0.5 hover:shadow-md ${p.is_vip ? "ring-amber-200" : "ring-black/5"}`}>
+    <div className={`group relative overflow-hidden rounded-3xl bg-white shadow-[0_2px_12px_rgba(15,23,42,0.04)] ring-1 transition duration-200 hover:-translate-y-1 hover:shadow-[0_16px_40px_rgba(15,23,42,0.10)] ${p.is_vip ? "ring-amber-200" : "ring-slate-200/70"}`}>
       {p.is_vip && <div className="absolute left-4 top-4 z-10 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800">TOP</div>}
       <div className="aspect-[4/3] overflow-hidden bg-slate-100">
         {(p.image_url || (p.image_file_ids && p.image_file_ids[0])) ? (
