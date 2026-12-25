@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Mall, Phone, SearchFilters, Shop } from "@/types";
-import { fetchMalls, fetchShopPhones, fetchShops, formatUSD, formatUZS, logSearch, searchPhones, tgContactLink, fetchPromotions, fetchSettings, fetchMyShop, createMyPhone, markMyPhoneSold, deleteMyPhone, tgImageUrl, createOrder, fetchMyShopOrders, updateMyPhonePrice, updateMyPhone, updateMyShopProfile, fetchPhone } from "@/lib/api";
+import { fetchMalls, fetchShopPhones, fetchShops, formatUSD, formatUZS, logSearch, searchPhones, tgContactLink, fetchPromotions, fetchSettings, fetchMyShop, createMyPhone, markMyPhoneSold, deleteMyPhone, tgImageUrl, createOrder, fetchMyShopOrders, updateMyPhonePrice, updateMyPhone, updateMyShopProfile, fetchPhone, createReport, updateMyOrderStatus, uploadMyImage } from "@/lib/api";
 
 const DEFAULT_FILTERS: SearchFilters = {
   q: "",
@@ -508,7 +508,13 @@ export default function HomePage() {
                     <option value="USED">Ishlatilgan</option>
                     <option value="NEW">Yangi</option>
                   </select>
-                  <input className="rounded-xl border px-3 py-2.5 text-sm" placeholder="Rasm URL (ixtiyoriy)" value={addForm.image_url} onChange={e=>setAddForm({...addForm, image_url:e.target.value})} />
+                  <div className="col-span-2 space-y-2">
+                    <input className="w-full rounded-xl border px-3 py-2.5 text-sm" placeholder="Rasm URL (ixtiyoriy)" value={addForm.image_url} onChange={e=>setAddForm({...addForm, image_url:e.target.value})} />
+                    <label className="block rounded-xl border border-dashed px-3 py-2.5 text-xs text-slate-600 cursor-pointer hover:bg-slate-50">
+                      Rasm yuklash (telefondan)
+                      <input type="file" accept="image/*" className="hidden" onChange={async(e)=>{ const f=e.target.files?.[0]; if(!f) return; try{ setAddMsg("Rasm yuklanmoqda..."); const r=await uploadMyImage(f); const base=(process.env.NEXT_PUBLIC_API_BASE_URL || "https://zebo-api-proxy.jyhbd2yc9p.workers.dev/api/v1").replace(/\/$/,""); const full = r.image_url ? (String(r.image_url).startsWith("http") ? String(r.image_url) : base + String(r.image_url)) : ""; setAddForm((prev:any)=>({...prev, image_url: full || prev.image_url })); setAddMsg("Rasm yuklandi."); } catch(err:any){ setAddMsg("Rasm yuklanmadi: "+(err?.message||"xatolik")); } finally { (e.target as HTMLInputElement).value=""; } }} />
+                    </label>
+                  </div>
                   <button type="submit" className="col-span-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white">E'lon qo'shish</button>
                 </form>
                 {addMsg && <div className="mt-3 text-sm text-slate-600">{addMsg}</div>}
@@ -563,6 +569,11 @@ export default function HomePage() {
                         </div>
                         <div className="text-xs text-slate-500">{o.buyer_name || "Mijoz"} {o.buyer_phone ? `• ${o.buyer_phone}` : ""}</div>
                         {o.note ? <div className="text-xs text-slate-500 mt-1">{o.note}</div> : null}
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {[["ACCEPTED","Qabul"],["CONTACTED","Bog'landim"],["SOLD","Sotildi"],["CANCELLED","Bekor"]].map(([st,label])=> (
+                            <button key={st} onClick={async()=>{ try{ await updateMyOrderStatus(o.id, st); const ord=await fetchMyShopOrders(); setMyOrders(ord.items||[]);}catch(e:any){ setAddMsg(e.message);} }} className="rounded-lg bg-slate-100 px-2 py-1 text-[11px] text-slate-700 hover:bg-slate-200">{label}</button>
+                          ))}
+                        </div>
                       </div>
                     ))}
                     {myOrders.length===0 && <div className="text-xs text-slate-500">Hozircha buyurtma yo'q.</div>}
@@ -686,6 +697,9 @@ function DetailSheet({ phone: p, onClose }: { phone: Phone; onClose: () => void 
   const [deliveryType, setDeliveryType] = useState("pickup");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showReport, setShowReport] = useState(false);
+  const [reportReason, setReportReason] = useState("Narx noto'g'ri");
+  const [reportDetails, setReportDetails] = useState("");
 
   async function submitOrder(e:any){
     e.preventDefault();
@@ -787,10 +801,24 @@ function DetailSheet({ phone: p, onClose }: { phone: Phone; onClose: () => void 
               </form>
             )}
             {msg && <div className="mt-3 rounded-xl bg-slate-100 p-3 text-sm text-slate-700">{msg}</div>}
-            <button onClick={async()=>{ try{ const url = window.location.origin + window.location.pathname + '?phone=' + p.id; await navigator.clipboard.writeText(url); setMsg("Havola nusxalandi"); }catch{ setMsg("Havolani nusxalab bo'lmadi"); } }} className="mt-3 w-full rounded-2xl bg-white px-4 py-3 text-center text-sm font-medium text-slate-700 ring-1 ring-black/10 hover:bg-slate-50">Havolani nusxalash</button>
+            <button onClick={async()=>{ try{ const url = window.location.origin + '/phone?id=' + p.id; await navigator.clipboard.writeText(url); setMsg("Havola nusxalandi"); }catch{ setMsg("Havolani nusxalab bo'lmadi"); } }} className="mt-3 w-full rounded-2xl bg-white px-4 py-3 text-center text-sm font-medium text-slate-700 ring-1 ring-black/10 hover:bg-slate-50">Havolani nusxalash</button>
 
             <p className="mt-4 text-xs leading-5 text-slate-500">E'lon ma'lumotlari sotuvchi tomonidan taqdim etilgan. Xarid oldidan qurilmani joyida tekshirish tavsiya etiladi.</p>
-            <a href="https://t.me/zebomarket_bot" target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs text-slate-400 underline underline-offset-4">Muammo haqida xabar berish</a>
+            <button onClick={()=>setShowReport(v=>!v)} className="mt-2 inline-block text-xs text-slate-500 underline underline-offset-4">E'lon haqida shikoyat qilish</button>
+            {showReport && (
+              <div className="mt-3 rounded-2xl bg-white p-4 ring-1 ring-black/5 space-y-3">
+                <div className="text-sm font-semibold">Shikoyat</div>
+                <select value={reportReason} onChange={e=>setReportReason(e.target.value)} className="w-full rounded-xl border px-3 py-2.5 text-sm">
+                  <option>Narx noto'g'ri</option>
+                  <option>Telefon sotilgan</option>
+                  <option>Soxta ma'lumot</option>
+                  <option>Firibgarlik shubhasi</option>
+                  <option>Boshqa</option>
+                </select>
+                <input value={reportDetails} onChange={e=>setReportDetails(e.target.value)} placeholder="Qo'shimcha izoh (ixtiyoriy)" className="w-full rounded-xl border px-3 py-2.5 text-sm" />
+                <button onClick={async()=>{ try{ await createReport({phone_id:p.id, shop_id:p.shop_id, reason:reportReason, details:reportDetails}); setMsg("Shikoyat yuborildi. Rahmat."); setShowReport(false); setReportDetails(""); } catch(e:any){ setMsg("Xatolik: "+(e?.message||"yuborilmadi")); } }} className="w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white">Yuborish</button>
+              </div>
+            )}
           </div>
         </div>
       </div>

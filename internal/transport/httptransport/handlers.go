@@ -1,6 +1,8 @@
 package httptransport
 
 import (
+	"mime/multipart"
+	"bytes"
 	"io"
 	"context"
 	"encoding/json"
@@ -62,6 +64,7 @@ func (s *Server) Router() http.Handler {
 		r.Get("/phones/{id}", s.handleGetPhone)
 		r.Post("/search/log", s.handleSearchLog)
 		r.Post("/orders", s.handleCreateOrder)
+		r.Post("/reports", s.handleCreateReport)
 		r.Get("/promotions", s.handlePromotions)
 		r.Get("/settings", s.handleSettings)
 		r.Get("/tg/file/{fileID}", s.handleTGFile)
@@ -72,12 +75,14 @@ func (s *Server) Router() http.Handler {
 			r.Get("/me", s.handleMe)
 			r.Get("/me/shop", s.handleMyShop)
 			r.Get("/me/shop/orders", s.handleMyShopOrders)
+			r.Post("/me/shop/orders/{id}/status", s.handleMyShopOrderStatus)
 			r.Post("/me/shop/profile", s.handleUpdateMyShopProfile)
 			r.Post("/me/shop/phones", s.handleCreateMyPhone)
 			r.Post("/me/shop/phones/{id}", s.handleUpdateMyPhone)
 			r.Post("/me/shop/phones/{id}/sold", s.handleMyPhoneSold)
 			r.Post("/me/shop/phones/{id}/price", s.handleMyPhonePrice)
 			r.Delete("/me/shop/phones/{id}", s.handleMyPhoneDelete)
+			r.Post("/me/shop/upload", s.handleMyShopUpload)
 			r.Post("/requests", s.handleCreateRequest)
 		})
 
@@ -90,6 +95,8 @@ func (s *Server) Router() http.Handler {
 		r.Group(func(r chi.Router) {
 			r.Use(WebAppAuth(s.BotToken, s.InitDataMax))
 			r.Get("/admin/stats", s.handleAdminStats)
+			r.Get("/admin/reports", s.handleAdminReports)
+			r.Post("/admin/reports/{id}/status", s.handleAdminReportStatus)
 		})
 	})
 
@@ -312,6 +319,27 @@ func (s *Server) handleAdminStats(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, stats)
 }
 
+func (s *Server) handleAdminReports(w http.ResponseWriter, r *http.Request) {
+	initData := InitDataFromContext(r.Context())
+	if initData == nil || !s.Admins[initData.User.ID] { httpError(w, 403, "forbidden"); return }
+	items, err := s.Repo.ListReports(r.Context(), 100)
+	if err != nil { httpError(w, 500, err.Error()); return }
+	writeJSON(w, 200, map[string]any{"items": items})
+}
+
+func (s *Server) handleAdminReportStatus(w http.ResponseWriter, r *http.Request) {
+	initData := InitDataFromContext(r.Context())
+	if initData == nil || !s.Admins[initData.User.ID] { httpError(w, 403, "forbidden"); return }
+	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	var body struct { Status string `json:"status"` }
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil { httpError(w,400,"bad json"); return }
+	status := strings.ToUpper(strings.TrimSpace(body.Status))
+	if status == "" { status = "REVIEWED" }
+	if err := s.Repo.UpdateReportStatus(r.Context(), id, status); err != nil { httpError(w,500,err.Error()); return }
+	s.Repo.AddAudit(r.Context(), initData.User.ID, "report_status", "report", id, map[string]any{"status":status})
+	writeJSON(w,200,map[string]any{"ok":true})
+}
+
 func (s *Server) handlePayme(w http.ResponseWriter, r *http.Request) {
 	s.Payme.Handle(w, r)
 }
@@ -367,6 +395,7 @@ func (s *Server) handleCreateOrder(w http.ResponseWriter, r *http.Request) {
 	}
 	o, err := s.Repo.CreateOrder(r.Context(), body.PhoneID, buyerUserID, strings.TrimSpace(body.Name), strings.TrimSpace(body.Phone), tgID, strings.TrimSpace(body.Note), strings.TrimSpace(body.DeliveryType))
 	if err != nil { httpError(w, 400, err.Error()); return }
+	s.Repo.AddAudit(r.Context(), tgID, "order_create", "order", o.ID, map[string]any{"phone_id": o.PhoneID, "shop_id": o.ShopID})
 	// notify shop owner (best effort)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second); defer cancel()
@@ -389,6 +418,35 @@ func (s *Server) handleCreateOrder(w http.ResponseWriter, r *http.Request) {
 		_, _ = http.Post("https://api.telegram.org/bot"+s.BotToken+"/sendMessage", "application/json", strings.NewReader(string(b)))
 	}()
 	writeJSON(w, 201, map[string]any{"ok":true, "order": o})
+}
+
+func (s *Server) handleCreateReport(w http.ResponseWriter, r *http.Request) {
+	var body struct { PhoneID *int64 `json:"phone_id"`; ShopID *int64 `json:"shop_id"`; Reason string `json:"reason"`; Details string `json:"details"` }
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil { httpError(w,400,"bad json"); return }
+	body.Reason = strings.TrimSpace(body.Reason)
+	body.Details = strings.TrimSpace(body.Details)
+	if body.Reason == "" { httpError(w,400,"reason required"); return }
+	var tgID int64
+	if initData := InitDataFromContext(r.Context()); initData != nil { tgID = initData.User.ID }
+	rep, err := s.Repo.CreateReport(r.Context(), body.PhoneID, body.ShopID, tgID, body.Reason, body.Details)
+	if err != nil { httpError(w,500,err.Error()); return }
+	s.Repo.AddAudit(r.Context(), tgID, "report_create", "report", rep.ID, map[string]any{"phone_id": body.PhoneID, "shop_id": body.ShopID, "reason": body.Reason})
+	writeJSON(w,201,map[string]any{"ok":true,"report":rep})
+}
+
+func (s *Server) handleMyShopOrderStatus(w http.ResponseWriter, r *http.Request) {
+	initData := InitDataFromContext(r.Context())
+	if initData == nil || initData.User.ID == 0 { httpError(w,401,"unauthorized"); return }
+	orderID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || orderID <= 0 { httpError(w,400,"bad id"); return }
+	var body struct { Status string `json:"status"` }
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil { httpError(w,400,"bad json"); return }
+	status := strings.ToUpper(strings.TrimSpace(body.Status))
+	allowed := map[string]bool{"NEW":true,"ACCEPTED":true,"CONTACTED":true,"SOLD":true,"CANCELLED":true,"REJECTED":true}
+	if !allowed[status] { httpError(w,400,"bad status"); return }
+	if err := s.Repo.UpdateOrderStatusByOwner(r.Context(), orderID, initData.User.ID, status); err != nil { httpError(w,500,err.Error()); return }
+	s.Repo.AddAudit(r.Context(), initData.User.ID, "order_status", "order", orderID, map[string]any{"status":status})
+	writeJSON(w,200,map[string]any{"ok":true})
 }
 
 func (s *Server) handleMyShopOrders(w http.ResponseWriter, r *http.Request) {
@@ -562,4 +620,43 @@ func (s *Server) handleMyPhoneDelete(w http.ResponseWriter, r *http.Request) {
 	_, err = s.Repo.Pool.Exec(r.Context(), `DELETE FROM phones WHERE id=$1 AND shop_id=$2`, id, shop.ID)
 	if err != nil { httpError(w, 500, err.Error()); return }
 	writeJSON(w, 200, map[string]any{"ok":true})
+}
+
+func (s *Server) handleMyShopUpload(w http.ResponseWriter, r *http.Request) {
+	initData := InitDataFromContext(r.Context())
+	if initData == nil || initData.User.ID == 0 { httpError(w, 401, "unauthorized"); return }
+	if err := r.ParseMultipartForm(10 << 20); err != nil { httpError(w,400,"bad multipart"); return }
+	file, header, err := r.FormFile("image")
+	if err != nil { httpError(w,400,"image required"); return }
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, 8<<20))
+	if err != nil { httpError(w,400,"read failed"); return }
+	filename := header.Filename
+	if filename == "" { filename = "upload.jpg" }
+
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	_ = mw.WriteField("chat_id", fmt.Sprintf("%d", initData.User.ID))
+	fw, err := mw.CreateFormFile("photo", filename)
+	if err != nil { httpError(w,500,err.Error()); return }
+	if _, err := fw.Write(data); err != nil { httpError(w,500,err.Error()); return }
+	_ = mw.Close()
+
+	req, err := http.NewRequestWithContext(r.Context(), http.MethodPost, fmt.Sprintf("https://api.telegram.org/bot%s/sendPhoto", s.BotToken), &buf)
+	if err != nil { httpError(w,500,err.Error()); return }
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
+	if err != nil { httpError(w,502,err.Error()); return }
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	var ar struct {
+		Ok bool `json:"ok"`
+		Description string `json:"description"`
+		Result struct { Photo []struct{ FileID string `json:"file_id"` } `json:"photo"` } `json:"result"`
+	}
+	if err := json.Unmarshal(body, &ar); err != nil { httpError(w,502,"telegram decode error"); return }
+	if !ar.Ok || len(ar.Result.Photo) == 0 { httpError(w,502,ar.Description); return }
+	fileID := ar.Result.Photo[len(ar.Result.Photo)-1].FileID
+	s.Repo.AddAudit(r.Context(), initData.User.ID, "image_upload", "phone_image", 0, map[string]any{"file_id": fileID})
+	writeJSON(w, 200, map[string]any{"ok": true, "file_id": fileID, "image_url": "/api/v1/tg/file/" + fileID})
 }

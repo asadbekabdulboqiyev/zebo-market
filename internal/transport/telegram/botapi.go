@@ -1,6 +1,7 @@
 package telegram
 
 import (
+	"mime/multipart"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -163,4 +164,29 @@ func (c *Client) GetUpdates(ctx context.Context, offset int64, timeout int) ([]U
 	var res []Update
 	err := c.do(ctx, "getUpdates", map[string]any{"offset": offset, "timeout": timeout, "allowed_updates": []string{"message", "edited_message", "channel_post", "edited_channel_post", "callback_query"}}, &res)
 	return res, err
+}
+
+func (c *Client) SendPhotoFileID(ctx context.Context, chatID int64, filename string, data []byte) (string, error) {
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	_ = w.WriteField("chat_id", fmt.Sprintf("%d", chatID))
+	fw, err := w.CreateFormFile("photo", filename)
+	if err != nil { return "", err }
+	if _, err := fw.Write(data); err != nil { return "", err }
+	_ = w.Close()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/bot%s/sendPhoto", c.API, c.Token), &buf)
+	if err != nil { return "", err }
+	req.Header.Set("Content-Type", w.FormDataContentType())
+	resp, err := c.HTTP.Do(req)
+	if err != nil { return "", err }
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	var ar APIResponse
+	if err := json.Unmarshal(body, &ar); err != nil { return "", fmt.Errorf("telegram decode: %w: %s", err, string(body)) }
+	if !ar.Ok { return "", fmt.Errorf("telegram sendPhoto: %s", ar.Description) }
+	var msg struct { Photo []PhotoSize `json:"photo"` }
+	if err := json.Unmarshal(ar.Result, &msg); err != nil { return "", err }
+	if len(msg.Photo) == 0 { return "", fmt.Errorf("no photo returned") }
+	return msg.Photo[len(msg.Photo)-1].FileID, nil
 }

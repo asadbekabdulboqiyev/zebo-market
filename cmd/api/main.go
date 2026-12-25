@@ -59,6 +59,7 @@ func main() {
 CREATE INDEX IF NOT EXISTS idx_orders_shop ON orders(shop_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_orders_phone ON orders(phone_id);
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_type TEXT DEFAULT 'pickup';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 CREATE TABLE IF NOT EXISTS audit_logs (
   id BIGSERIAL PRIMARY KEY,
   actor_tg_id BIGINT,
@@ -67,7 +68,18 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   entity_id BIGINT,
   meta JSONB DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);`)
+);
+CREATE TABLE IF NOT EXISTS reports (
+  id BIGSERIAL PRIMARY KEY,
+  phone_id BIGINT REFERENCES phones(id) ON DELETE CASCADE,
+  shop_id BIGINT REFERENCES shops(id) ON DELETE CASCADE,
+  reporter_tg_id BIGINT,
+  reason TEXT NOT NULL,
+  details TEXT,
+  status TEXT NOT NULL DEFAULT 'NEW',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_reports_status ON reports(status, created_at DESC);`)
 
 	// Redis (optional but configured)
 	rdb := redis.NewClient(&redis.Options{Addr: redisAddr(cfg.RedisURL)})

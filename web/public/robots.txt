@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://zebo-market.pages.dev/sitemap.xml

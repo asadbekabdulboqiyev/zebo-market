@@ -47,7 +47,14 @@ func (r *Repo) GetOrderContext(ctx context.Context, orderID int64) (*OrderContex
 }
 
 func (r *Repo) UpdateOrderStatus(ctx context.Context, orderID, shopID int64, status string) error {
-	_, err := r.Pool.Exec(ctx, `UPDATE orders SET status=$3 WHERE id=$1 AND shop_id=$2`, orderID, shopID, status)
+	_, err := r.Pool.Exec(ctx, `UPDATE orders SET status=$3, updated_at=NOW() WHERE id=$1 AND shop_id=$2`, orderID, shopID, status)
+	return err
+}
+
+func (r *Repo) UpdateOrderStatusByOwner(ctx context.Context, orderID int64, ownerTgID int64, status string) error {
+	_, err := r.Pool.Exec(ctx, `UPDATE orders o SET status=$3, updated_at=NOW()
+		FROM shops s JOIN users u ON u.id=s.owner_user_id
+		WHERE o.id=$1 AND o.shop_id=s.id AND u.telegram_id=$2`, orderID, ownerTgID, status)
 	return err
 }
 

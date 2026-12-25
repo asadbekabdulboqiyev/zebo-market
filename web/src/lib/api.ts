@@ -90,6 +90,23 @@ export async function createOrder(payload: {phone_id:number; name:string; phone:
   if(!res.ok) throw new Error(await res.text());
   return res.json();
 }
+export async function createReport(payload: {phone_id?:number; shop_id?:number; reason:string; details?:string}) {
+  const initData = getInitData();
+  const res = await fetch(`${getApiBase()}/reports`, {method:'POST', headers:{'Content-Type':'application/json', ...(initData?{'Authorization':`tma ${initData}`}:{})}, body: JSON.stringify(payload)});
+  if(!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+export async function updateMyOrderStatus(id:number, status:string) {
+  return authApiFetch<any>(`/me/shop/orders/${id}/status`, {method:'POST', body: JSON.stringify({status})});
+}
+export async function uploadMyImage(file: File) {
+  const initData = getInitData();
+  const fd = new FormData();
+  fd.append('image', file);
+  const res = await fetch(`${getApiBase()}/me/shop/upload`, {method:'POST', headers:{...(initData?{'Authorization':`tma ${initData}`}:{})}, body: fd});
+  if(!res.ok) throw new Error(await res.text());
+  return res.json();
+}
 
 export async function fetchMyShopOrders() {
   return authApiFetch<any>(`/me/shop/orders`);
