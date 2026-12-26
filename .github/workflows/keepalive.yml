@@ -1,7 +1,5 @@
 name: Keepalive
 on:
-  schedule:
-    - cron: "*/10 * * * *"
   workflow_dispatch:
 
 jobs:
@@ -11,5 +9,3 @@ jobs:
     steps:
       - name: Ping API
         run: curl -fsS -m 20 https://zebo-market.onrender.com/health || true
-      - name: Ping Proxy
-        run: curl -fsS -m 20 https://zebo-api-proxy.jyhbd2yc9p.workers.dev/api/v1/settings || true
